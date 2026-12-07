@@ -48,6 +48,9 @@ export default function App(){
  const [rowSel,setRowSel]=useState<string[]>([]);
  const [selectedMeld,setSelectedMeld]=useState<string|null>(null);
  const [dragPreview,setDragPreview]=useState<{cardId:string;x:number;y:number;index:number}|null>(null);
+ const [dealAnimationIds,setDealAnimationIds]=useState<string[]>([]);
+ const dealAnimationTimer=useRef<number|null>(null);
+ const flipFrameIds=useRef<number[]>([]);
  const handContainerRef=useRef<HTMLDivElement|null>(null);
  const dragSession=useRef<{cardId:string;pointerId:number;startX:number;startY:number;active:boolean}|null>(null);
  const skipNextHandClick=useRef(false);
@@ -60,8 +63,25 @@ export default function App(){
  const locked=!!current?.status.darkness;
  const canMeld=!!game&&game.phase==="phase2"&&!locked&&isValidMeld(selected)&&hand.length>selected.length;
  const canDiscard=game?.phase==="phase2"&&handSel.length===1;
- function act(fn:()=>GameState){try{setGame(fn());setError("");setHandSel([]);setRowSel([]);setSelectedMeld(null);}catch(e){setError(e instanceof Error?e.message:"Invalid action.");}}
- function begin(){try{setGame(startGame(names.slice(0,count)));setHandSel([]);setRowSel([]);setSelectedMeld(null);setError("");}catch(e){setError(e instanceof Error?e.message:"Could not start.");}}
+ function playDealAnimation(ids:string[]){
+   if(dealAnimationTimer.current!==null)window.clearTimeout(dealAnimationTimer.current);
+   setDealAnimationIds(ids);
+   dealAnimationTimer.current=window.setTimeout(()=>setDealAnimationIds([]),450);
+ }
+ function act(fn:()=>GameState){try{
+   const previousPlayer=current;
+   const next=fn();
+   const nextPlayer=previousPlayer?next.players.find(p=>p.id===previousPlayer.id):undefined;
+   const previousIds=new Set(previousPlayer?.hand.map(card=>card.id)??[]);
+   const addedIds=nextPlayer?.hand.filter(card=>!previousIds.has(card.id)).map(card=>card.id)??[];
+   if(addedIds.length)playDealAnimation(addedIds);
+   setGame(next);setError("");setHandSel([]);setRowSel([]);setSelectedMeld(null);
+ }catch(e){setError(e instanceof Error?e.message:"Invalid action.");}}
+ function begin(){try{
+   const next=startGame(names.slice(0,count));
+   playDealAnimation(next.players.flatMap(player=>player.hand.map(card=>card.id)));
+   setGame(next);setHandSel([]);setRowSel([]);setSelectedMeld(null);setError("");
+ }catch(e){setError(e instanceof Error?e.message:"Could not start.");}}
  function toggle(list:string[],set:(v:string[])=>void,id:string){set(list.includes(id)?list.filter(x=>x!==id):[...list,id]);setError("");}
  function pickup(){if(game)act(()=>pickUpDiscardMeld(game,handSel,rowSel));}
  function meld(){if(game)act(()=>meldFromHand(game,handSel));}
@@ -106,17 +126,19 @@ export default function App(){
    if(!(dragPreview?.cardId===session.cardId&&dragPreview.index===index))rememberHandPositions();
    setDragPreview({cardId:session.cardId,x:event.clientX,y:event.clientY,index});
  }
- function stopHandSlideAnimations(){
+ function cancelHandFlipAnimations(){
+   flipFrameIds.current.forEach(id=>window.cancelAnimationFrame(id));
+   flipFrameIds.current=[];
    handContainerRef.current?.querySelectorAll<HTMLElement>("[data-hand-card]").forEach(node=>{
-     node.style.transition="none";
-     node.style.transform="";
+     node.style.removeProperty("transition");
+     node.style.removeProperty("transform");
    });
  }
  function handleHandPointerUp(event:ReactPointerEvent<HTMLDivElement>){
    const session=dragSession.current;
    if(!session||session.pointerId!==event.pointerId)return;
    // Cancel any in-flight FLIP transforms before committing the new order.
-   stopHandSlideAnimations();
+   cancelHandFlipAnimations();
    if(session.active&&dragPreview&&game){
      rememberHandPositions();
      const next=structuredClone(game);
@@ -126,6 +148,7 @@ export default function App(){
        const [card]=player.hand.splice(from,1);
        player.hand.splice(Math.max(0,Math.min(dragPreview.index,player.hand.length)),0,card);
        setGame(next);
+       playDealAnimation([session.cardId]);
      }
    }
    dragSession.current=null;
@@ -133,7 +156,7 @@ export default function App(){
    if(session.active)window.setTimeout(()=>{skipNextHandClick.current=false;},0);
  }
  function handleHandPointerCancel(){
-   stopHandSlideAnimations();
+   cancelHandFlipAnimations();
    dragSession.current=null;
    setDragPreview(null);
  }
@@ -141,6 +164,12 @@ export default function App(){
    // FLIP is only for live drag-preview changes. On drop, let the reordered
    // hand take its final layout immediately instead of animating into place.
    if(!dragPreview){
+     flipFrameIds.current.forEach(id=>window.cancelAnimationFrame(id));
+     flipFrameIds.current=[];
+     handContainerRef.current?.querySelectorAll<HTMLElement>("[data-hand-card]").forEach(node=>{
+       node.style.removeProperty("transition");
+       node.style.removeProperty("transform");
+     });
      flipPositions.current=null;
      return;
    }
@@ -156,13 +185,14 @@ export default function App(){
      if(Math.abs(dx)<1&&Math.abs(dy)<1)return;
      node.style.transition="none";
      node.style.transform=`translate(${dx}px, ${dy}px)`;
-     requestAnimationFrame(()=>{
-       node.style.transition="transform 180ms cubic-bezier(.2,.75,.25,1)";
-       node.style.transform="";
+     const frame=window.requestAnimationFrame(()=>{
+       node.style.removeProperty("transition");
+       node.style.removeProperty("transform");
      });
+     flipFrameIds.current.push(frame);
    });
    flipPositions.current=null;
- },[dragPreview?.index]);
+ },[dragPreview?.index,dragPreview?.cardId]);
 
  if(!game)return <main className="app-shell dummy-shell"><header className="topbar"><a className="brand" href="/"><span className="brand-mark">D</span><span>dummy<span className="brand-light">club</span></span></a><span className="table-status"><i/> RULES PROTOTYPE</span></header><section className="setup-screen"><div className="setup-copy"><p className="eyebrow">A RUMMY VARIANT</p><h1>Gather round.<br/>Let's play Dummy.</h1><p className="subtitle">A little strategy, a little greed, and the occasional unfortunate card.</p></div><div className="setup-card"><p className="eyebrow">SET UP THE TABLE</p><label className="setup-label">Number of players</label><div className="player-count-options">{[2,3,4].map(n=><button key={n} className={count===n?"count-option active":"count-option"} onClick={()=>setCount(n)}><strong>{n}</strong><span>players</span></button>)}</div><p className="setup-hint">{count===2?11:count===3?9:7} cards dealt to each player</p><div className="name-fields">{names.slice(0,count).map((name,i)=><label className="setup-label" key={i}>Player {i+1}<input value={name} maxLength={18} onChange={e=>setNames(a=>a.map((v,j)=>i===j?e.target.value:v))}/></label>)}</div><button className="primary-button start-button" onClick={begin}>Shuffle & deal <span>→</span></button><p className="local-note">Local pass-and-play prototype. Keep other players from peeking at your hand.</p></div></section><footer className="footer"><span>DUMMY CLUB · RULES PROTOTYPE</span><span>52 CARDS · 2–4 PLAYERS</span></footer></main>;
  const crownInRow=game.crownCardId!==undefined;
@@ -173,7 +203,7 @@ export default function App(){
    const isDragged=dragPreview?.cardId===card.id;
    const index=visibleIndex;
    if(!isDragged)visibleIndex+=1;
-   return <Fragment key={card.id}>{!isDragged&&dragPreview?.index===index&&<div className="hand-drop-slot" aria-hidden="true"/>}<div className={`hand-card-wrap ${isDragged?"drag-source-hidden":""}`} data-hand-card={isDragged?undefined:card.id} onPointerDown={e=>handleHandPointerDown(card.id,e)} onClick={()=>{if(skipNextHandClick.current){skipNextHandClick.current=false;return;}toggle(handSel,setHandSel,card.id);}}><CardView card={card} selected={handSel.includes(card.id)}/></div></Fragment>;
+   return <Fragment key={card.id}>{!isDragged&&dragPreview?.index===index&&<div className="hand-drop-slot" aria-hidden="true"/>}<div className={`hand-card-wrap ${isDragged?"drag-source-hidden":""} ${dealAnimationIds.includes(card.id)?"deal-in":""}`} data-hand-card={isDragged?undefined:card.id} onPointerDown={e=>handleHandPointerDown(card.id,e)} onClick={()=>{if(skipNextHandClick.current){skipNextHandClick.current=false;return;}toggle(handSel,setHandSel,card.id);}}><CardView card={card} selected={handSel.includes(card.id)}/></div></Fragment>;
  });
 
  return <main className="app-shell dummy-shell">
