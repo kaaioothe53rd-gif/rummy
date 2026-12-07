@@ -161,6 +161,21 @@ io.on("connection", (socket) => {
     } catch (error) { sendError(socket, error); }
   });
 
+  socket.on("room:leave", () => {
+    const context = roomFor(socket);
+    if (!context) return;
+    const { room, member } = context;
+    room.members = room.members.filter((item) => item.playerId !== member.playerId);
+    socket.leave(room.code);
+    socket.data.roomCode = undefined;
+    socket.data.playerId = undefined;
+    if (room.members.length === 0) rooms.delete(room.code);
+    else {
+      if (room.hostPlayerId === member.playerId) room.hostPlayerId = room.members[0].playerId;
+      broadcastRoom(room);
+    }
+  });
+
   socket.on("disconnect", () => {
     const context = roomFor(socket);
     if (!context) return;
