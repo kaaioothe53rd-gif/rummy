@@ -4,7 +4,7 @@ import { Server } from "socket.io";
 import { startGame, drawFromDeck, pickUpDiscardMeld, meldFromHand, layOff, discardFromHand } from "../src/game/rules";
 import type { GameState } from "../src/game/types";
 
-type Member = { playerId: string; name: string; socketId: string | null; connected: boolean };
+type Member = { playerId: string; name: string; socketId: string | null; connected: boolean; disconnectTimer?: ReturnType<typeof setTimeout> };
 type Room = { code: string; hostPlayerId: string; members: Member[]; game: GameState | null };
 type GameAction =
   | { type: "draw" }
@@ -124,6 +124,8 @@ io.on("connection", (socket) => {
       if (member.connected && member.socketId !== socket.id) {
         io.sockets.sockets.get(member.socketId ?? "")?.disconnect(true);
       }
+      if (member.disconnectTimer) clearTimeout(member.disconnectTimer);
+      member.disconnectTimer = undefined;
       member.socketId = socket.id;
       member.connected = true;
       socket.data.roomCode = code;
@@ -156,6 +158,7 @@ io.on("connection", (socket) => {
       if (!context?.room.game) throw new Error("There is no active game in this room.");
       const { room, member } = context;
       const game = room.game;
+      if (!game) throw new Error("There is no active game in this room.");
       if (game.status !== "playing") throw new Error("The game has already ended.");
       if (game.players[game.turnIndex]?.id !== member.playerId) throw new Error("It is not your turn.");
       switch (action?.type) {
@@ -196,10 +199,16 @@ io.on("connection", (socket) => {
     if (member.socketId !== socket.id) return;
     member.connected = false;
     member.socketId = null;
-    if (!room.game) room.members = room.members.filter((item) => item.playerId !== member.playerId);
-    if (room.hostPlayerId === member.playerId) {
-      const nextHost = room.members.find((item) => item.connected) ?? room.members[0];
-      if (nextHost) room.hostPlayerId = nextHost.playerId;
+    if (!room.game || room.game.status === "finished") {
+      member.disconnectTimer = setTimeout(() => {
+        const stillOffline = room.members.find((item) => item.playerId === member.playerId && !item.connected);
+        if (stillOffline && (!room.game || room.game.status === "finished")) {
+          room.members = room.members.filter((item) => item.playerId !== member.playerId);
+          if (room.hostPlayerId === member.playerId && room.members[0]) room.hostPlayerId = room.members[0].playerId;
+          if (room.members.length === 0) rooms.delete(room.code);
+          else broadcastRoom(room);
+        }
+      }, 30_000);
     }
     if (room.members.length === 0) rooms.delete(room.code);
     else broadcastRoom(room);
