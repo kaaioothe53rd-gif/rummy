@@ -168,7 +168,7 @@ export function pickUpDiscardMeld(
   }
 
   nextPlayer.hand = removeCards(nextPlayer.hand, handCardIds);
-  nextPlayer.hand.push(...extraCards);
+  nextPlayer.hand.push(...extraCards.map(card => card.hasCrown ? ({ ...card, hasCrown: false }) : card));
   next.discardRow = next.discardRow.slice(0, leftmostIndex);
   next.melds.push({
     id: `meld-${next.melds.length + 1}`,
@@ -198,7 +198,7 @@ export function meldFromHand(state: GameState, cardIds: string[]): GameState {
   next.melds.push({
     id: `meld-${next.melds.length + 1}`,
     ownerId: nextPlayer.id,
-    cards,
+    cards: sortMeldCards(cards),
     laidOffBy: {},
     kind: cards.every((card) => card.rank === cards[0].rank) ? "set" : "run",
   });
@@ -220,7 +220,7 @@ export function layOff(state: GameState, meldId: string, cardIds: string[]): Gam
   const nextPlayer = currentPlayer(next);
   const nextMeld = next.melds.find((item) => item.id === meldId)!;
   nextPlayer.hand = removeCards(nextPlayer.hand, cardIds);
-  nextMeld.cards.push(...cards);
+  nextMeld.cards = sortMeldCards([...nextMeld.cards, ...cards]);
   for (const card of cards) nextMeld.laidOffBy[card.id] = nextPlayer.id;
   next.message = `${nextPlayer.name} laid off ${cards.length} card${cards.length === 1 ? "" : "s"}.`;
   return next;
