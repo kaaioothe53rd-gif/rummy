@@ -1,4 +1,7 @@
 import { createServer } from "node:http";
+import { existsSync } from "node:fs";
+import path from "node:path";
+import express from "express";
 import { randomBytes, randomUUID } from "node:crypto";
 import { Server } from "socket.io";
 import { startGame, drawFromDeck, pickUpDiscardMeld, meldFromHand, layOff, discardFromHand } from "../src/game/rules";
@@ -15,15 +18,14 @@ type GameAction =
 
 const PORT = Number(process.env.PORT ?? 3001);
 const allowedOrigin = process.env.CLIENT_ORIGIN?.split(",").map((v) => v.trim()).filter(Boolean);
-const httpServer = createServer((request, response) => {
-  if (request.url === "/healthz") {
-    response.writeHead(200, { "content-type": "application/json" });
-    response.end(JSON.stringify({ ok: true, rooms: rooms.size }));
-    return;
-  }
-  response.writeHead(404);
-  response.end("Not found");
-});
+const app = express();
+const distPath = path.resolve(process.cwd(), "dist");
+app.get("/healthz", (_request, response) => response.json({ ok: true, rooms: rooms.size }));
+if (existsSync(distPath)) {
+  app.use(express.static(distPath));
+  app.get("*", (_request, response) => response.sendFile(path.join(distPath, "index.html")));
+}
+const httpServer = createServer(app);
 const io = new Server(httpServer, { cors: { origin: allowedOrigin?.length ? allowedOrigin : true } });
 const rooms = new Map<string, Room>();
 const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
