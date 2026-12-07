@@ -129,6 +129,12 @@ export default function App(){
    setDragPreview(null);
  }
  useLayoutEffect(()=>{
+   // FLIP is only for live drag-preview changes. On drop, let the reordered
+   // hand take its final layout immediately instead of animating into place.
+   if(!dragPreview){
+     flipPositions.current=null;
+     return;
+   }
    const previous=flipPositions.current;
    if(!previous)return;
    const nodes=handContainerRef.current?.querySelectorAll<HTMLElement>("[data-hand-card]");
