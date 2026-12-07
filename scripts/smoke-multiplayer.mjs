@@ -2,11 +2,10 @@ import { io } from "socket.io-client";
 import assert from "node:assert/strict";
 
 const url = process.env.TEST_SERVER_URL ?? "http://127.0.0.1:3001";
-const timeout = (promise, label) => Promise.race([
-  promise,
-  new Promise((_, reject) => setTimeout(() => reject(new Error(`Timed out waiting for ${label}`)), 7000)),
-]);
-const event = (socket, name) => timeout(new Promise((resolve) => socket.once(name, resolve)), name);
+const event = (socket, name) => new Promise((resolve, reject) => {
+  const timer = setTimeout(() => reject(new Error(`Timed out waiting for ${name}`)), 7000);
+  socket.once(name, (value) => { clearTimeout(timer); resolve(value); });
+});
 const connect = (socket) => socket.connected ? Promise.resolve() : event(socket, "connect");
 
 const host = io(url, { transports: ["websocket"] });
