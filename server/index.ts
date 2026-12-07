@@ -56,6 +56,7 @@ function playerView(state: GameState, playerId: string): GameState {
   const finished = state.status === "finished";
   return {
     ...structuredClone(state),
+    deck: state.deck.map((_, index) => ({ id: `hidden-deck-${index}`, rank: "2" as const, suit: "♠" as const })),
     players: state.players.map((player) => ({
       ...player,
       hand: finished || player.id === playerId ? player.hand : [],
@@ -172,6 +173,10 @@ io.on("connection", (socket) => {
   socket.on("room:leave", () => {
     const context = roomFor(socket);
     if (!context) return;
+    if (context.room.game?.status === "playing") {
+      sendError(socket, new Error("You cannot leave an active game. Finish the game first."));
+      return;
+    }
     const { room, member } = context;
     room.members = room.members.filter((item) => item.playerId !== member.playerId);
     socket.leave(room.code);
@@ -191,11 +196,12 @@ io.on("connection", (socket) => {
     if (member.socketId !== socket.id) return;
     member.connected = false;
     member.socketId = null;
+    if (!room.game) room.members = room.members.filter((item) => item.playerId !== member.playerId);
     if (room.hostPlayerId === member.playerId) {
-      const nextHost = room.members.find((item) => item.connected);
+      const nextHost = room.members.find((item) => item.connected) ?? room.members[0];
       if (nextHost) room.hostPlayerId = nextHost.playerId;
     }
-    if (!room.game && room.members.every((item) => !item.connected)) rooms.delete(room.code);
+    if (room.members.length === 0) rooms.delete(room.code);
     else broadcastRoom(room);
   });
 });
