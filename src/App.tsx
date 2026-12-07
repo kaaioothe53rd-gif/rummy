@@ -92,7 +92,7 @@ export default function App(){
  function handleHandPointerDown(cardId:string,event:ReactPointerEvent<HTMLDivElement>){
    if(event.button!==0&&event.pointerType==="mouse")return;
    dragSession.current={cardId,pointerId:event.pointerId,startX:event.clientX,startY:event.clientY,active:false};
-   event.currentTarget.setPointerCapture(event.pointerId);
+   handContainerRef.current?.setPointerCapture(event.pointerId);
  }
  function handleHandPointerMove(event:ReactPointerEvent<HTMLDivElement>){
    const session=dragSession.current;
