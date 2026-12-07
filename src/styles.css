@@ -377,3 +377,82 @@ h1 { margin-bottom: 8px; font-size: clamp(32px, 4vw, 46px); letter-spacing: -1.3
   .discard-card-wrap .playing-card { width: 50px; height: 73px; }
   .meld-player-name .status-pills { margin-left: 0; }
 }
+
+
+/* Compact felt and tactile insertion-based hand sorting. */
+.dummy-felt {
+  min-height: 205px;
+  padding: 12px 20px 10px;
+}
+.dummy-piles { gap: 11px; }
+.dummy-piles .pile-group { gap: 7px; }
+.discard-row {
+  min-height: 99px;
+  padding: 3px 5px 5px;
+}
+.dummy-felt .table-caption { margin-top: 2px; }
+
+.dummy-hand-cards {
+  position: relative;
+  min-height: 145px;
+  justify-content: center;
+  gap: 7px;
+  overflow-x: auto;
+  overflow-y: visible;
+  isolation: isolate;
+}
+.hand-card-wrap {
+  position: relative;
+  z-index: 1;
+  flex: 0 0 auto;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  transition: transform 180ms cubic-bezier(.2,.75,.25,1);
+  will-change: transform;
+}
+.hand-card-wrap:active { cursor: grabbing; }
+.hand-card-wrap .playing-card { user-select: none; -webkit-user-drag: none; }
+.dummy-hand-cards.is-reordering { overflow-x: auto; }
+.dummy-hand-cards.is-reordering .hand-card-wrap { pointer-events: none; }
+.hand-drop-slot {
+  width: 70px;
+  height: 100px;
+  flex: 0 0 70px;
+  border: 2px dashed #9a9a96;
+  border-radius: 8px;
+  background: #d9d9d5;
+  box-shadow: inset 0 1px 3px #00000012;
+  opacity: .85;
+  animation: slot-appear .12s ease-out both;
+}
+@keyframes slot-appear {
+  from { opacity: 0; transform: scale(.94); }
+  to { opacity: .85; transform: scale(1); }
+}
+.hand-drag-ghost {
+  position: fixed;
+  z-index: 1000;
+  pointer-events: none;
+  transform: translate(-50%, -58%) rotate(-4deg) scale(1.07);
+  filter: drop-shadow(0 13px 13px #1115);
+  will-change: left, top, transform;
+}
+.hand-drag-ghost .playing-card {
+  cursor: grabbing;
+  box-shadow: 0 12px 25px #0004;
+}
+@media (min-width: 1200px) {
+  .dummy-felt { min-height: 215px; }
+}
+@media (max-width: 760px) {
+  .dummy-felt { min-height: 195px; padding: 10px 10px 8px; }
+  .discard-row { min-height: 82px; }
+  .hand-drop-slot { width: 54px; height: 79px; flex-basis: 54px; }
+  .dummy-hand-cards { justify-content: flex-start; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hand-card-wrap { transition: none; }
+  .hand-drop-slot { animation: none; }
+}
