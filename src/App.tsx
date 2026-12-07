@@ -1,10 +1,10 @@
 import { useMemo, useState } from "react";
-import { calculateScores, discardFromHand, drawFromDeck, isValidMeld, layOff, meldFromHand, pickUpDiscardMeld, startGame } from "./game/rules";
+import { calculateScores, discardFromHand, drawFromDeck, isGreedyCard, isValidMeld, layOff, meldFromHand, pickUpDiscardMeld, startGame } from "./game/rules";
 import type { Card, GameState, Meld, Player } from "./game/types";
 
 function CardView({ card, selected=false, onClick, compact=false }: { card:Card; selected?:boolean; onClick?:()=>void; compact?:boolean }) {
   const red=card.suit==="♥"||card.suit==="♦";
-  return <button type="button" aria-label={`${card.rank} of ${card.suit}${card.hasCrown?", crowned":""}`} onClick={onClick} className={`playing-card ${red?"red":"black"} ${selected?"selected":""} ${card.hasCrown?"crowned-card":""} ${compact?"compact-card":""}`}>
+  return <button type="button" aria-label={`${card.rank} of ${card.suit}${card.hasCrown?", crowned":""}`} onClick={onClick} className={`playing-card ${red?"red":"black"} ${selected?"selected":""} ${card.hasCrown?"crowned-card":""} ${isGreedyCard(card)?"greedy-card":""} ${compact?"compact-card":""}`}>
     <span className="card-corner"><strong>{card.rank}</strong><span>{card.suit}</span></span><span className="card-center">{card.suit}</span><span className="card-corner inverted"><strong>{card.rank}</strong><span>{card.suit}</span></span>
     {card.hasCrown&&<span className="card-crown">♛</span>}
   </button>;
