@@ -40,7 +40,7 @@ function PlayerField({player,players,game,selectedMeld,onSelectMeld}:{player:Pla
   const color=colorFor(players,player.id);
   return <section className="player-field" style={{"--player-color":color} as CSSProperties}>
     <div className="meld-player-name"><span className="player-color-dot"/><strong>{player.name}</strong><span className="field-hand-count">{player.hand.length} cards</span><Status player={player}/></div>
-    <div className="player-melds">{melds.map(m=><MeldView key={m.id} meld={m} players={players} selected={selectedMeld===m.id} onSelect={()=>onSelectMeld(m.id)}/ >)}{melds.length===0&&<span className="no-melds">No melds yet</span>}</div>
+    <div className="player-melds">{melds.map(m=><MeldView key={m.id} meld={m} players={players} selected={selectedMeld===m.id} onSelect={()=>onSelectMeld(m.id)}/>)}{melds.length===0&&<span className="no-melds">No melds yet</span>}</div>
   </section>;
 }
 export default function App(){
