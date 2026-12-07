@@ -246,3 +246,20 @@ h1 { margin-bottom: 8px; font-size: clamp(32px, 4vw, 46px); letter-spacing: -1.3
 @media(max-width:900px){.dummy-layout{grid-template-columns:minmax(0,1fr) 215px;gap:15px}.setup-screen{gap:5%;padding-inline:2%}.player-meld-row{grid-template-columns:100px minmax(0,1fr)}}
 @media(max-width:680px){.setup-screen{grid-template-columns:1fr;gap:28px;padding:42px 0}.setup-copy h1{font-size:42px}.dummy-layout{grid-template-columns:1fr}.dummy-sidebar{display:grid;grid-template-columns:1fr 1fr}.rules-card{grid-row:span 2}.quiet-reset{grid-column:1/-1}.dummy-felt{min-height:290px;padding:16px 12px}.dummy-piles{gap:12px}.discard-pile-group{max-width:calc(100% - 115px)}.discard-card-wrap .playing-card{width:56px;height:81px}.player-meld-row{grid-template-columns:1fr;gap:8px}.meld-player-name{flex-direction:row;align-items:center;flex-wrap:wrap}.action-bar{align-items:flex-start;flex-direction:column}.action-buttons{width:100%;flex-wrap:wrap}.action-buttons>*{flex:1}.section-heading h2{font-size:19px}}
 @media(max-width:420px){.dummy-sidebar{grid-template-columns:1fr}.rules-card{grid-row:auto}.quiet-reset{grid-column:auto}.meld-board{padding:14px 10px}.hand-footer span:last-child{display:none}.setup-card{padding:20px}.name-fields{grid-template-columns:1fr}}
+
+/* Greedy cards: Queen of Spades and Two of Clubs */
+.playing-card.greedy-card {
+  border: 2px solid #d0a747;
+  box-shadow: 0 0 0 1px #f7e5ad, 0 0 10px #d6b65a66, 0 3px 7px #1113;
+  animation: greedy-glint 2.8s ease-in-out infinite alternate;
+}
+.playing-card.greedy-card.selected {
+  box-shadow: 0 0 0 2px #c79b37, 0 0 0 4px #f0d48d, 0 0 16px #d6b65a88, 0 9px 16px #1113;
+}
+@keyframes greedy-glint {
+  from { filter: brightness(1); }
+  to { filter: brightness(1.045); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .playing-card.greedy-card { animation: none; }
+}
