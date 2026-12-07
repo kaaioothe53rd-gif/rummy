@@ -80,7 +80,7 @@ h1 { margin-bottom: 8px; font-size: clamp(32px, 4vw, 46px); letter-spacing: -1.3
 .text-button { padding: 5px 0; border: 0; background: transparent; color: #73766c; font-size: 11px; cursor: pointer; }
 .text-button:disabled { opacity: .35; cursor: default; }
 .hand-cards { min-height: 139px; display: flex; align-items: center; justify-content: center; gap: 7px; padding: 18px 0 13px; overflow-x: auto; overflow-y: visible; }
-.hand-card-wrap { flex: 0 0 auto; animation: deal-in .38s both; animation-delay: calc(var(--deal-index) * 35ms); }
+.hand-card-wrap { flex: 0 0 auto; }
 @keyframes deal-in { from { opacity: 0; transform: translateY(16px) rotate(4deg); } to { opacity: 1; transform: translateY(0) rotate(0); } }
 .empty-hand { display: flex; flex-direction: column; align-items: center; gap: 5px; color: #8b8b7e; font-size: 12px; }
 .empty-hand-icon { color: #b7a77e; font-size: 23px; }
@@ -473,4 +473,11 @@ h1 { margin-bottom: 8px; font-size: clamp(32px, 4vw, 46px); letter-spacing: -1.3
 /* Keep the deal animation from replaying while cards are being reordered. */
 .dummy-hand-cards.is-reordering .hand-card-wrap {
   animation-play-state: paused;
+}
+
+
+/* Only cards that genuinely enter the hand (or the card just dropped) deal in.
+   Reordering existing cards must never restart this animation. */
+.dummy-hand-cards .hand-card-wrap.deal-in {
+  animation: deal-in .38s both;
 }
