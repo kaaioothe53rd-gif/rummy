@@ -158,6 +158,9 @@ export function pickUpDiscardMeld(
   const meldIds = new Set(meldCards.map((card) => card.id));
   const collectedMeldCards = collected.filter((card) => meldIds.has(card.id));
   const extraCards = collected.filter((card) => !meldIds.has(card.id));
+  if (nextPlayer.hand.length - handCards.length + extraCards.length < 1) {
+    throw new Error("You must keep at least one card in your hand after picking up.");
+  }
 
   nextPlayer.hand = removeCards(nextPlayer.hand, handCardIds);
   nextPlayer.hand.push(...extraCards);
@@ -230,12 +233,14 @@ export function discardFromHand(state: GameState, cardId: string): GameState {
 
   const next = structuredClone(state);
   const nextPlayer = currentPlayer(next);
-  if (canLayOffCard(card, next.melds)) nextPlayer.status.layOffEnd = true;
-  if (isGreedyCard(card)) nextPlayer.status.greedyEnd = true;
+  const couldLayOff = canLayOffCard(card, next.melds);
+  const isGreedy = isGreedyCard(card);
   nextPlayer.hand = nextPlayer.hand.filter((item) => item.id !== cardId);
   next.discardRow.push(card);
 
   if (nextPlayer.hand.length === 0) {
+    if (couldLayOff) nextPlayer.status.layOffEnd = true;
+    if (isGreedy) nextPlayer.status.greedyEnd = true;
     nextPlayer.status.knock = true;
     finishGame(next, "knock");
     next.message = `${nextPlayer.name} knocked and ended the game.`;
