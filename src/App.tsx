@@ -1,19 +1,16 @@
-import { useMemo, useState } from "react";
-import type { CSSProperties, DragEvent } from "react";
+import { Fragment, useLayoutEffect, useMemo, useRef, useState } from "react";
+import type { CSSProperties, PointerEvent as ReactPointerEvent } from "react";
 import { calculateScores, cardScore, discardFromHand, drawFromDeck, isGreedyCard, isValidMeld, layOff, meldFromHand, pickUpDiscardMeld, startGame } from "./game/rules";
 import type { Card, GameState, Meld, Player } from "./game/types";
 
 const PLAYER_COLORS = ["#b86b50", "#5e83a6", "#78945f", "#a17bb1"];
 const colorFor = (players: Player[], playerId: string) => PLAYER_COLORS[Math.max(0, players.findIndex(p => p.id === playerId)) % PLAYER_COLORS.length];
 
-function CardView({ card, selected=false, onClick, compact=false, draggable=false, onDragStart, onDragOver, onDrop }: {
-  card:Card; selected?:boolean; onClick?:()=>void; compact?:boolean; draggable?:boolean;
-  onDragStart?:(event:DragEvent<HTMLButtonElement>)=>void;
-  onDragOver?:(event:DragEvent<HTMLButtonElement>)=>void;
-  onDrop?:(event:DragEvent<HTMLButtonElement>)=>void;
+function CardView({ card, selected=false, onClick, compact=false }: {
+  card:Card; selected?:boolean; onClick?:()=>void; compact?:boolean;
 }) {
   const red=card.suit==="♥"||card.suit==="♦";
-  return <button type="button" aria-label={`${card.rank} of ${card.suit}`} draggable={draggable} onDragStart={onDragStart} onDragOver={onDragOver} onDrop={onDrop} onClick={onClick} className={`playing-card ${red?"red":"black"} ${selected?"selected":""} ${isGreedyCard(card)?"greedy-card":""} ${compact?"compact-card":""}`}>
+  return <button type="button" aria-label={`${card.rank} of ${card.suit}`} onClick={onClick} className={`playing-card ${red?"red":"black"} ${selected?"selected":""} ${isGreedyCard(card)?"greedy-card":""} ${compact?"compact-card":""}`}>
     <span className="card-corner"><strong>{card.rank}</strong><span>{card.suit}</span></span><span className="card-center">{card.suit}</span><span className="card-corner inverted"><strong>{card.rank}</strong><span>{card.suit}</span></span>
   </button>;
 }
@@ -50,7 +47,11 @@ export default function App(){
  const [handSel,setHandSel]=useState<string[]>([]);
  const [rowSel,setRowSel]=useState<string[]>([]);
  const [selectedMeld,setSelectedMeld]=useState<string|null>(null);
- const [draggedCard,setDraggedCard]=useState<string|null>(null);
+ const [dragPreview,setDragPreview]=useState<{cardId:string;x:number;y:number;index:number}|null>(null);
+ const handContainerRef=useRef<HTMLDivElement|null>(null);
+ const dragSession=useRef<{cardId:string;pointerId:number;startX:number;startY:number;active:boolean}|null>(null);
+ const skipNextHandClick=useRef(false);
+ const flipPositions=useRef<Map<string,DOMRect>|null>(null);
  const [error,setError]=useState("");
  const current=game?.players[game.turnIndex];
  const hand=current?.hand??[];
@@ -70,16 +71,83 @@ export default function App(){
    if(!handSel.length){setSelectedMeld(selectedMeld===id?null:id);return;}
    try{act(()=>layOff(game,id,handSel));}catch(e){setSelectedMeld(id);setError(e instanceof Error?e.message:"Those cards cannot be laid off there.");}
  }
- function reorderHand(fromId:string,toId:string){
-   if(!game||!current||fromId===toId)return;
-   const next=structuredClone(game);
-   const player=next.players[next.turnIndex];
-   const from=player.hand.findIndex(c=>c.id===fromId),to=player.hand.findIndex(c=>c.id===toId);
-   if(from<0||to<0)return;
-   const [card]=player.hand.splice(from,1);player.hand.splice(to,0,card);setGame(next);
+ function getInsertionIndex(clientX:number,cardId:string){
+   const remaining=hand.filter(card=>card.id!==cardId);
+   const nodes=handContainerRef.current?.querySelectorAll<HTMLElement>("[data-hand-card]");
+   if(!nodes)return remaining.length;
+   for(let i=0;i<nodes.length;i++){
+     const rect=nodes[i].getBoundingClientRect();
+     if(clientX<rect.left+rect.width/2)return i;
+   }
+   return remaining.length;
  }
- function handCardDragStart(id:string){return (event:DragEvent<HTMLButtonElement>)=>{setDraggedCard(id);event.dataTransfer.effectAllowed="move";event.dataTransfer.setData("text/plain",id);};}
- function handCardDrop(id:string){return (event:DragEvent<HTMLButtonElement>)=>{event.preventDefault();const from=draggedCard||event.dataTransfer.getData("text/plain");if(from)reorderHand(from,id);setDraggedCard(null);};}
+ function rememberHandPositions(){
+   const positions=new Map<string,DOMRect>();
+   handContainerRef.current?.querySelectorAll<HTMLElement>("[data-hand-card]").forEach(node=>{
+     const id=node.dataset.handCard;
+     if(id)positions.set(id,node.getBoundingClientRect());
+   });
+   flipPositions.current=positions;
+ }
+ function handleHandPointerDown(cardId:string,event:ReactPointerEvent<HTMLDivElement>){
+   if(event.button!==0&&event.pointerType==="mouse")return;
+   dragSession.current={cardId,pointerId:event.pointerId,startX:event.clientX,startY:event.clientY,active:false};
+   event.currentTarget.setPointerCapture(event.pointerId);
+ }
+ function handleHandPointerMove(event:ReactPointerEvent<HTMLDivElement>){
+   const session=dragSession.current;
+   if(!session||session.pointerId!==event.pointerId)return;
+   if(!session.active){
+     if(Math.hypot(event.clientX-session.startX,event.clientY-session.startY)<5)return;
+     session.active=true;
+     skipNextHandClick.current=true;
+   }
+   const index=getInsertionIndex(event.clientX,session.cardId);
+   if(dragPreview?.cardId===session.cardId&&dragPreview.index===index)return;
+   rememberHandPositions();
+   setDragPreview({cardId:session.cardId,x:event.clientX,y:event.clientY,index});
+ }
+ function handleHandPointerUp(event:ReactPointerEvent<HTMLDivElement>){
+   const session=dragSession.current;
+   if(!session||session.pointerId!==event.pointerId)return;
+   if(session.active&&dragPreview&&game){
+     const next=structuredClone(game);
+     const player=next.players[next.turnIndex];
+     const from=player.hand.findIndex(card=>card.id===session.cardId);
+     if(from>=0){
+       const [card]=player.hand.splice(from,1);
+       player.hand.splice(Math.max(0,Math.min(dragPreview.index,player.hand.length)),0,card);
+       setGame(next);
+     }
+   }
+   dragSession.current=null;
+   setDragPreview(null);
+ }
+ function handleHandPointerCancel(){
+   dragSession.current=null;
+   setDragPreview(null);
+ }
+ useLayoutEffect(()=>{
+   const previous=flipPositions.current;
+   if(!previous)return;
+   const nodes=handContainerRef.current?.querySelectorAll<HTMLElement>("[data-hand-card]");
+   nodes?.forEach(node=>{
+     const id=node.dataset.handCard;
+     const before=id?previous.get(id):undefined;
+     if(!before)return;
+     const after=node.getBoundingClientRect();
+     const dx=before.left-after.left,dy=before.top-after.top;
+     if(Math.abs(dx)<1&&Math.abs(dy)<1)return;
+     node.style.transition="none";
+     node.style.transform=`translate(${dx}px, ${dy}px)`;
+     requestAnimationFrame(()=>{
+       node.style.transition="transform 180ms cubic-bezier(.2,.75,.25,1)";
+       node.style.transform="";
+     });
+   });
+   flipPositions.current=null;
+ },[dragPreview?.index]);
+
  if(!game)return <main className="app-shell dummy-shell"><header className="topbar"><a className="brand" href="/"><span className="brand-mark">D</span><span>dummy<span className="brand-light">club</span></span></a><span className="table-status"><i/> RULES PROTOTYPE</span></header><section className="setup-screen"><div className="setup-copy"><p className="eyebrow">A RUMMY VARIANT</p><h1>Gather round.<br/>Let's play Dummy.</h1><p className="subtitle">A little strategy, a little greed, and the occasional unfortunate card.</p></div><div className="setup-card"><p className="eyebrow">SET UP THE TABLE</p><label className="setup-label">Number of players</label><div className="player-count-options">{[2,3,4].map(n=><button key={n} className={count===n?"count-option active":"count-option"} onClick={()=>setCount(n)}><strong>{n}</strong><span>players</span></button>)}</div><p className="setup-hint">{count===2?11:count===3?9:7} cards dealt to each player</p><div className="name-fields">{names.slice(0,count).map((name,i)=><label className="setup-label" key={i}>Player {i+1}<input value={name} maxLength={18} onChange={e=>setNames(a=>a.map((v,j)=>i===j?e.target.value:v))}/></label>)}</div><button className="primary-button start-button" onClick={begin}>Shuffle & deal <span>→</span></button><p className="local-note">Local pass-and-play prototype. Keep other players from peeking at your hand.</p></div></section><footer className="footer"><span>DUMMY CLUB · RULES PROTOTYPE</span><span>52 CARDS · 2–4 PLAYERS</span></footer></main>;
  const crownInRow=game.crownCardId!==undefined;
  const playerPositions=["field-top-left","field-top-right","field-bottom-left","field-bottom-right"];
@@ -93,7 +161,7 @@ export default function App(){
  <div className="table-center dummy-piles"><div className="pile-group"><span className="pile-label">DRAW DECK</span><button className="deck-button" disabled={game.phase!=="phase1"||game.status!=="playing"||game.deck.length===0} onClick={()=>act(()=>drawFromDeck(game))}><CardBack/><span className="deck-count">{game.deck.length}</span></button></div><div className="table-divider"><span className={crownInRow?"crown-marker":"empty-crown-marker"}>{crownInRow?"♛":"✦"}</span></div><div className="pile-group discard-pile-group"><span className="pile-label">DISCARD ROW · LEFT → RIGHT</span><div className="discard-row">{game.discardRow.map(card=><div className="discard-card-wrap" key={card.id}><CardView card={card} compact selected={rowSel.includes(card.id)} onClick={()=>game.phase==="phase1"&&toggle(rowSel,setRowSel,card.id)}/></div>)}{game.discardRow.length===0&&<span className="empty-row">The discard row is empty.</span>}</div></div></div>
  <div className="table-caption">{crownInRow?"♛ THE CROWN IS STILL IN THE DISCARD ROW":"✦ THE CROWN HAS BEEN CLAIMED"}</div></div>
  </div>
- <section className="hand-panel dummy-hand-panel"><div className="hand-heading"><div><p className="eyebrow">CURRENT PLAYER · {current?.name.toUpperCase()}</p><h2>Your hand <span className="hand-count">{hand.length}</span></h2></div><div className="hand-actions"><button className="text-button" onClick={()=>setHandSel([])} disabled={!handSel.length}>Clear selection</button></div></div><div className="hand-cards dummy-hand-cards">{hand.map((card,i)=><div className={`hand-card-wrap ${draggedCard===card.id?"dragging":""}`} key={card.id} style={{animationDelay:`${i*35}ms`}}><CardView card={card} selected={handSel.includes(card.id)} draggable onDragStart={handCardDragStart(card.id)} onDragOver={e=>e.preventDefault()} onDrop={handCardDrop(card.id)} onClick={()=>toggle(handSel,setHandSel,card.id)}/></div>)}{hand.length===0&&<div className="empty-hand">No cards in hand.</div>}</div><div className="hand-footer"><span>{handSel.length} hand card{handSel.length===1?"":"s"} selected</span><span>Drag cards to rearrange your hand.</span></div></section>
+ <section className="hand-panel dummy-hand-panel"><div className="hand-heading"><div><p className="eyebrow">CURRENT PLAYER · {current?.name.toUpperCase()}</p><h2>Your hand <span className="hand-count">{hand.length}</span></h2></div><div className="hand-actions"><button className="text-button" onClick={()=>setHandSel([])} disabled={!handSel.length}>Clear selection</button></div></div><div ref={handContainerRef} className={`hand-cards dummy-hand-cards ${dragPreview?"is-reordering":""}`} onPointerMove={handleHandPointerMove} onPointerUp={handleHandPointerUp} onPointerCancel={handleHandPointerCancel}>{hand.filter(card=>card.id!==dragPreview?.cardId).map((card,i)=><Fragment key={card.id}>{dragPreview?.index===i&&<div className="hand-drop-slot" aria-hidden="true"/>}<div className="hand-card-wrap" data-hand-card={card.id} onPointerDown={e=>handleHandPointerDown(card.id,e)} onClick={()=>{if(skipNextHandClick.current){skipNextHandClick.current=false;return;}toggle(handSel,setHandSel,card.id);}}><CardView card={card} selected={handSel.includes(card.id)}/></div></Fragment>)}{dragPreview&&dragPreview.index===hand.filter(card=>card.id!==dragPreview.cardId).length&&<div className="hand-drop-slot" aria-hidden="true"/>}{hand.length===0&&<div className="empty-hand">No cards in hand.</div>}{dragPreview&&<div className="hand-drag-ghost" style={{left:dragPreview.x,top:dragPreview.y}}><CardView card={hand.find(card=>card.id===dragPreview.cardId)!} selected={handSel.includes(dragPreview.cardId)}/></div>}</div><div className="hand-footer"><span>{handSel.length} hand card{handSel.length===1?"":"s"} selected</span><span>Drag cards to rearrange your hand.</span></div></section>
  {error&&<div className="game-error" role="alert">⚠ {error}</div>}
  {game.status==="playing"?<section className="action-bar">{game.phase==="phase1"?<><div className="action-instructions"><strong>Phase 1 · Draw</strong><span>Draw one card, or meld using your hand and the discard row.</span></div><button className="secondary-action" disabled={!handSel.length||!rowSel.length} onClick={pickup}>Pick up & meld <span>↗</span></button></>:<><div className="action-instructions"><strong>Phase 2 · Play</strong><span>{locked?"Darkness: you may only discard.":"Meld selected cards, or select a meld to lay them off. Then discard one card."}</span></div><div className="action-buttons"><button className="secondary-action" disabled={!canMeld} onClick={meld}>Meld selected</button><button className="discard-button end-turn-button" disabled={!canDiscard} onClick={discard}>Discard & end turn <span>→</span></button></div></>}</section>:<section className="score-panel"><p className="eyebrow">FINAL SCORES</p><h2>The game is over.</h2><div className="score-list">{game.players.map(p=>{
    const handPoints=p.hand.reduce((sum,card)=>sum+cardScore(card),0);
