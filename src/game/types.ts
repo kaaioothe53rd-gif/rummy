@@ -21,6 +21,8 @@ export type Player = {
   id: string;
   name: string;
   hand: Card[];
+  /** Present in player-specific online snapshots when opponents' hands are hidden. */
+  handCount?: number;
   status: PlayerStatus;
 };
 
