@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { calculateScores, canAddToMeld, cardScore, discardFromHand, drawFromDeck, isGreedyCard, isValidMeld, layOff, meldFromHand, pickUpDiscardMeld, startGame } from "./game/rules";
+import { calculateScores, cardScore, discardFromHand, drawFromDeck, isGreedyCard, isValidMeld, layOff, meldFromHand, pickUpDiscardMeld, startGame } from "./game/rules";
 import type { Card, GameState, Meld, Player } from "./game/types";
 
 const PLAYER_COLORS = ["#b86b50", "#5e83a6", "#78945f", "#a17bb1"];
@@ -23,7 +23,7 @@ function Status({player}:{player:Player}) {
 }
 function MeldView({meld,players,selected,onSelect}:{meld:Meld;players:Player[];selected:boolean;onSelect:()=>void}) {
   const owner=players.find(p=>p.id===meld.ownerId);
-  return <button type="button" className={`meld-group ${selected?"target-selected":""}`} style={{"--owner-color":colorFor(players,meld.ownerId)} as React.CSSProperties} onClick={onSelect} aria-label={`Select ${owner?.name}'s ${meld.kind} meld as a lay-off target`}>
+  return <div role="button" tabIndex={0} className={`meld-group ${selected?"target-selected":""}`} style={{"--owner-color":colorFor(players,meld.ownerId)} as React.CSSProperties} onClick={onSelect} onKeyDown={e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();onSelect();}}} aria-label={`Select ${owner?.name} meld as a lay-off target`}>
     <span className="meld-meta"><strong>{owner?.name} · {meld.kind}</strong><span>{meld.cards.length} cards</span></span>
     <span className="meld-cards">{meld.cards.map(card=>{
       const contributor=meld.laidOffBy[card.id];
@@ -32,7 +32,7 @@ function MeldView({meld,players,selected,onSelect}:{meld:Meld;players:Player[];s
         {contributor&&<span className="layoff-credit" title={`Laid off by ${players.find(p=>p.id===contributor)?.name??"another player"}`}>↗</span>}
       </span>;
     })}</span>
-  </button>;
+  </div>;
 }
 function PlayerField({player,players,game,selectedMeld,onSelectMeld}:{player:Player;players:Player[];game:GameState;selectedMeld:string|null;onSelectMeld:(id:string)=>void}) {
   const melds=game.melds.filter(m=>m.ownerId===player.id);
