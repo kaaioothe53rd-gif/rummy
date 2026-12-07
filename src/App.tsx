@@ -57,12 +57,31 @@ export default function App(){
  const dealAnimationTimer=useRef<number|null>(null);
  const flipFrameIds=useRef<number[]>([]);
  const previousOnlineHandIds=useRef<string[]>([]);
+ // Hand order is a per-client presentation preference, not authoritative game state.
+ // Keep it across server snapshots and append newly received cards in server order.
+ const onlineHandOrder=useRef<Map<string,string[]>>(new Map());
  const handContainerRef=useRef<HTMLDivElement|null>(null);
  const dragSession=useRef<{cardId:string;pointerId:number;startX:number;startY:number;active:boolean}|null>(null);
  const skipNextHandClick=useRef(false);
  const flipPositions=useRef<Map<string,DOMRect>|null>(null);
  const [error,setError]=useState("");
- useEffect(()=>{if(mode==="online"&&online.game)setGame(online.game);},[mode,online.game]);
+ useEffect(()=>{
+   if(mode!=="online"||!online.game){setGame(null);return;}
+   const snapshot=structuredClone(online.game);
+   if(online.identity){
+     const player=snapshot.players.find(item=>item.id===online.identity?.playerId);
+     if(player){
+       const currentIds=player.hand.map(card=>card.id);
+       const present=new Set(currentIds);
+       const remembered=onlineHandOrder.current.get(player.id)??[];
+       const ordered=[...remembered.filter(id=>present.has(id)),...currentIds.filter(id=>!remembered.includes(id))];
+       onlineHandOrder.current.set(player.id,ordered);
+       const cardsById=new Map(player.hand.map(card=>[card.id,card]));
+       player.hand=ordered.map(id=>cardsById.get(id)).filter((card):card is Card=>!!card);
+     }
+   }
+   setGame(snapshot);
+ },[mode,online.game,online.identity?.playerId]);
  const current=game?.players[game.turnIndex];
  const localPlayer=mode==="online"&&online.identity?game?.players.find(player=>player.id===online.identity?.playerId):current;
  const isMyTurn=mode!=="online"||current?.id===online.identity?.playerId;
@@ -148,8 +167,6 @@ export default function App(){
    if(!session.active){
      if(Math.hypot(event.clientX-session.startX,event.clientY-session.startY)<5)return;
      session.active=true;
-     // Stop any staggered deal animation before FLIP starts. Only the card
-     // being dragged will receive the lift animation again when dropped.
      if(dealAnimationTimer.current!==null)window.clearTimeout(dealAnimationTimer.current);
      dealAnimationTimer.current=null;
      setDealAnimationIds([]);
@@ -170,7 +187,6 @@ export default function App(){
  function handleHandPointerUp(event:ReactPointerEvent<HTMLDivElement>){
    const session=dragSession.current;
    if(!session||session.pointerId!==event.pointerId)return;
-   // Cancel any in-flight FLIP transforms before committing the new order.
    cancelHandFlipAnimations();
    if(session.active&&dragPreview&&game){
      rememberHandPositions();
@@ -180,6 +196,7 @@ export default function App(){
      if(player&&from>=0){
        const [card]=player.hand.splice(from,1);
        player.hand.splice(Math.max(0,Math.min(dragPreview.index,player.hand.length)),0,card);
+       if(mode==="online")onlineHandOrder.current.set(player.id,player.hand.map(item=>item.id));
        setGame(next);
        playDealAnimation([session.cardId]);
      }
@@ -194,8 +211,6 @@ export default function App(){
    setDragPreview(null);
  }
  useLayoutEffect(()=>{
-   // FLIP is only for live drag-preview changes. On drop, let the reordered
-   // hand take its final layout immediately instead of animating into place.
    if(!dragPreview){
      flipFrameIds.current.forEach(id=>window.cancelAnimationFrame(id));
      flipFrameIds.current=[];
@@ -271,7 +286,6 @@ export default function App(){
    if(!isDragged)visibleIndex+=1;
    return <Fragment key={card.id}>{!isDragged&&dragPreview?.index===index&&<div className="hand-drop-slot" aria-hidden="true"/>}<div className={`hand-card-wrap ${isDragged?"drag-source-hidden":""} ${dealAnimationIds.includes(card.id)?"deal-in":""}`} data-hand-card={isDragged?undefined:card.id} onPointerDown={e=>handleHandPointerDown(card.id,e)} onClick={()=>{if(!isMyTurn)return;if(skipNextHandClick.current){skipNextHandClick.current=false;return;}toggle(handSel,setHandSel,card.id);}}><CardView card={card} selected={handSel.includes(card.id)}/></div></Fragment>;
  });
-
  return <main className="app-shell dummy-shell">
  <header className="topbar"><a className="brand" href="/" onClick={e=>{e.preventDefault();setGame(null);}}><span className="brand-mark">D</span><span>dummy<span className="brand-light">club</span></span></a><div className="topbar-right"><span className="table-status"><i/> {game.status==="finished"?"GAME FINISHED":"TABLE IN PLAY"}</span><button className="icon-button" disabled={mode==="online"&&game.status==="playing"} onClick={()=>{if(mode==="online"){online.leaveRoom();setMode("local");}setGame(null);}}>↻</button></div></header>
  <section className="page-heading game-title-row"><div><p className="eyebrow">THE PRIVATE TABLE</p><h1>Dummy.</h1><p className="subtitle">{game.status==="finished"?(game.endReason==="knock"?"A player knocked.":"The draw deck ran out."):`${current?.name}'s turn · ${game.phase==="phase1"?"Phase 1 · Draw":"Phase 2 · Play"}`}</p></div><div className="round-chip"><span className="round-dot"/>{game.players.length} PLAYERS <b>{game.deck.length} IN DECK</b></div></section>
