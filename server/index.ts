@@ -15,7 +15,15 @@ type GameAction =
 
 const PORT = Number(process.env.PORT ?? 3001);
 const allowedOrigin = process.env.CLIENT_ORIGIN?.split(",").map((v) => v.trim()).filter(Boolean);
-const httpServer = createServer();
+const httpServer = createServer((request, response) => {
+  if (request.url === "/healthz") {
+    response.writeHead(200, { "content-type": "application/json" });
+    response.end(JSON.stringify({ ok: true, rooms: rooms.size }));
+    return;
+  }
+  response.writeHead(404);
+  response.end("Not found");
+});
 const io = new Server(httpServer, { cors: { origin: allowedOrigin?.length ? allowedOrigin : true } });
 const rooms = new Map<string, Room>();
 const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -180,6 +188,7 @@ io.on("connection", (socket) => {
     const context = roomFor(socket);
     if (!context) return;
     const { room, member } = context;
+    if (member.socketId !== socket.id) return;
     member.connected = false;
     member.socketId = null;
     if (room.hostPlayerId === member.playerId) {
