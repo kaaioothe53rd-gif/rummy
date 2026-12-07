@@ -56,6 +56,7 @@ export default function App(){
  const [dealAnimationIds,setDealAnimationIds]=useState<string[]>([]);
  const dealAnimationTimer=useRef<number|null>(null);
  const flipFrameIds=useRef<number[]>([]);
+ const previousOnlineHandIds=useRef<string[]>([]);
  const handContainerRef=useRef<HTMLDivElement|null>(null);
  const dragSession=useRef<{cardId:string;pointerId:number;startX:number;startY:number;active:boolean}|null>(null);
  const skipNextHandClick=useRef(false);
@@ -76,6 +77,18 @@ export default function App(){
    setDealAnimationIds(ids);
    dealAnimationTimer.current=window.setTimeout(()=>setDealAnimationIds([]),450);
  }
+ useEffect(()=>{
+   if(mode!=="online"||!online.game||!online.identity){
+     previousOnlineHandIds.current=[];
+     return;
+   }
+   const player=online.game.players.find(item=>item.id===online.identity?.playerId);
+   if(!player)return;
+   const previous=new Set(previousOnlineHandIds.current);
+   const added=player.hand.filter(card=>!previous.has(card.id)).map(card=>card.id);
+   if(added.length)playDealAnimation(added);
+   previousOnlineHandIds.current=player.hand.map(card=>card.id);
+ },[mode,online.game,online.identity?.playerId]);
  function act(fn:()=>GameState, action?:Parameters<typeof online.sendAction>[0]){
    if(mode==="online"){
      if(action)online.sendAction(action);
