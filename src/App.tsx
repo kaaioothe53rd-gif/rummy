@@ -162,9 +162,9 @@ export default function App(){
    if(session.active&&dragPreview&&game){
      rememberHandPositions();
      const next=structuredClone(game);
-     const player=next.players[next.turnIndex];
+     const player=mode==="online"&&online.identity?next.players.find(item=>item.id===online.identity?.playerId):next.players[next.turnIndex];
      const from=player.hand.findIndex(card=>card.id===session.cardId);
-     if(from>=0){
+     if(player&&from>=0){
        const [card]=player.hand.splice(from,1);
        player.hand.splice(Math.max(0,Math.min(dragPreview.index,player.hand.length)),0,card);
        setGame(next);
