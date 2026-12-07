@@ -32,7 +32,13 @@ npm install
 npm run dev:online
 ```
 
-The client runs on the Vite development URL and the Socket.IO server listens on port 3001. For a separately hosted frontend, set `VITE_SERVER_URL` to the multiplayer server URL. Set `CLIENT_ORIGIN` on the server to the frontend origin(s), comma-separated.
+The client runs on the Vite development URL and the Socket.IO server listens on port 3001. For a single production deployment, run `npm run build` and then `npm start`; the Node server serves the built frontend and the WebSocket connection from the same origin. If the frontend is hosted separately, set `VITE_SERVER_URL` to the multiplayer server URL and set `CLIENT_ORIGIN` on the server to the frontend origin(s), comma-separated.
+
+Suggested single-service deployment settings:
+- Build command: `npm install && npm run build`
+- Start command: `npm start`
+- Health check path: `/healthz`
+
 
 ## Local prototype
 
