@@ -1,4 +1,5 @@
-import { Card, GameState, Meld, Player, Rank, SUITS, RANKS, Suit, emptyStatus } from "./types";
+import { SUITS, RANKS, emptyStatus } from "./types";
+import type { Card, GameState, Meld, Player, Rank, Suit } from "./types";
 
 const rankValue: Record<Rank, number> = {
   "2": 2, "3": 3, "4": 4, "5": 5, "6": 6, "7": 7,
