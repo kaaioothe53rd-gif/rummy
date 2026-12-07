@@ -120,6 +120,11 @@ export default function App(){
    if(!session.active){
      if(Math.hypot(event.clientX-session.startX,event.clientY-session.startY)<5)return;
      session.active=true;
+     // Stop any staggered deal animation before FLIP starts. Only the card
+     // being dragged will receive the lift animation again when dropped.
+     if(dealAnimationTimer.current!==null)window.clearTimeout(dealAnimationTimer.current);
+     dealAnimationTimer.current=null;
+     setDealAnimationIds([]);
      skipNextHandClick.current=true;
    }
    const index=getInsertionIndex(event.clientX,session.cardId);
