@@ -78,13 +78,14 @@ export function startGame(
     for (const player of players) player.hand.push(deck.pop()!);
   }
 
-  const crownCard = { ...deck.pop()!, hasCrown: true };
+  const crownCard = deck.pop()!;
   const firstPlayer = Math.floor(random() * players.length);
 
   return {
     players,
     deck,
     discardRow: [crownCard],
+    crownCardId: crownCard.id,
     melds: [],
     turnIndex: firstPlayer,
     phase: "phase1",
@@ -168,17 +169,20 @@ export function pickUpDiscardMeld(
   }
 
   nextPlayer.hand = removeCards(nextPlayer.hand, handCardIds);
-  nextPlayer.hand.push(...extraCards.map(card => card.hasCrown ? ({ ...card, hasCrown: false }) : card));
+  nextPlayer.hand.push(...extraCards);
   next.discardRow = next.discardRow.slice(0, leftmostIndex);
   next.melds.push({
     id: `meld-${next.melds.length + 1}`,
     ownerId: nextPlayer.id,
-    cards: sortMeldCards([...handCards, ...collectedMeldCards]).map(card => card.hasCrown ? ({ ...card, hasCrown: false }) : card),
+    cards: sortMeldCards([...handCards, ...collectedMeldCards]),
     laidOffBy: {},
     kind: meldCards.every((card) => card.rank === meldCards[0].rank) ? "set" : "run",
   });
 
-  if (collected.some((card) => card.hasCrown)) nextPlayer.status.crowned = true;
+  if (collected.some((card) => card.id === next.crownCardId)) {
+    nextPlayer.status.crowned = true;
+    next.crownCardId = undefined;
+  }
   nextPlayer.status.darkness = false;
   next.phase = "phase2";
   next.message = `${nextPlayer.name} picked up the discard row and made a meld.`;
