@@ -102,7 +102,7 @@ export default function App(){
  function meld(){if(game)act(()=>meldFromHand(game,handSel),{type:"meld",cardIds:handSel});}
  function discard(){if(game&&handSel.length===1)act(()=>discardFromHand(game,handSel[0]),{type:"discard",cardId:handSel[0]});}
  function chooseMeld(id:string){
-   if(!game||game.phase!=="phase2"||locked||game.status!=="playing")return;
+   if(!game||!isMyTurn||game.phase!=="phase2"||locked||game.status!=="playing")return;
    if(!handSel.length){setSelectedMeld(selectedMeld===id?null:id);return;}
    try{act(()=>layOff(game,id,handSel),{type:"layoff",meldId:id,cardIds:handSel});}catch(e){setSelectedMeld(id);setError(e instanceof Error?e.message:"Those cards cannot be laid off there.");}
  }
