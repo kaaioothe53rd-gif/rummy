@@ -16,7 +16,25 @@ npm run build
 npm run preview
 ```
 
-## Current prototype
+## Multiplayer prototype
+
+- Create a private room and invite 1–3 other players with a five-character room code.
+- Real-time synchronized turns using Socket.IO.
+- The server owns and validates all game state and actions.
+- Each client receives only its own hand; opponents' hand counts remain visible. All hands are revealed at game end.
+- Room membership can recover after a temporary disconnect or page refresh while the server process remains running.
+- Rooms are currently held in server memory and are lost when the server restarts.
+
+Run both the Vite client and multiplayer server locally:
+
+```bash
+npm install
+npm run dev:online
+```
+
+The client runs on the Vite development URL and the Socket.IO server listens on port 3001. For a separately hosted frontend, set `VITE_SERVER_URL` to the multiplayer server URL. Set `CLIENT_ORIGIN` on the server to the frontend origin(s), comma-separated.
+
+## Local prototype
 
 - 2–4 local pass-and-play players.
 - Standard 52-card deck, shuffled at game start.
@@ -81,6 +99,8 @@ Status bonuses are included before the Darkness multiplier is applied.
 - `src/game/types.ts`: game state and domain types.
 - `src/game/rules.ts`: pure game-rule operations and score calculation.
 - `src/App.tsx`: local pass-and-play interface.
-- `src/styles.css`: table, cards, and responsive styling.
+- `src/styles.css`: table, cards, and responsive styling
+- `server/index.ts`: authoritative Socket.IO room server
+- `src/online/useOnlineRoom.ts`: browser connection, room state, and reconnection.
 
 The game engine is kept separate from the interface so it can later be moved behind a server-authoritative multiplayer API.
