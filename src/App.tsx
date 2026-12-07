@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import type { CSSProperties, DragEvent } from "react";
 import { calculateScores, cardScore, discardFromHand, drawFromDeck, isGreedyCard, isValidMeld, layOff, meldFromHand, pickUpDiscardMeld, startGame } from "./game/rules";
 import type { Card, GameState, Meld, Player } from "./game/types";
 
@@ -7,9 +8,9 @@ const colorFor = (players: Player[], playerId: string) => PLAYER_COLORS[Math.max
 
 function CardView({ card, selected=false, onClick, compact=false, draggable=false, onDragStart, onDragOver, onDrop }: {
   card:Card; selected?:boolean; onClick?:()=>void; compact?:boolean; draggable?:boolean;
-  onDragStart?:(event:React.DragEvent<HTMLButtonElement>)=>void;
-  onDragOver?:(event:React.DragEvent<HTMLButtonElement>)=>void;
-  onDrop?:(event:React.DragEvent<HTMLButtonElement>)=>void;
+  onDragStart?:(event:DragEvent<HTMLButtonElement>)=>void;
+  onDragOver?:(event:DragEvent<HTMLButtonElement>)=>void;
+  onDrop?:(event:DragEvent<HTMLButtonElement>)=>void;
 }) {
   const red=card.suit==="♥"||card.suit==="♦";
   return <button type="button" aria-label={`${card.rank} of ${card.suit}`} draggable={draggable} onDragStart={onDragStart} onDragOver={onDragOver} onDrop={onDrop} onClick={onClick} className={`playing-card ${red?"red":"black"} ${selected?"selected":""} ${isGreedyCard(card)?"greedy-card":""} ${compact?"compact-card":""}`}>
@@ -23,11 +24,11 @@ function Status({player}:{player:Player}) {
 }
 function MeldView({meld,players,selected,onSelect}:{meld:Meld;players:Player[];selected:boolean;onSelect:()=>void}) {
   const owner=players.find(p=>p.id===meld.ownerId);
-  return <div role="button" tabIndex={0} className={`meld-group ${selected?"target-selected":""}`} style={{"--owner-color":colorFor(players,meld.ownerId)} as React.CSSProperties} onClick={onSelect} onKeyDown={e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();onSelect();}}} aria-label={`Select ${owner?.name} meld as a lay-off target`}>
+  return <div role="button" tabIndex={0} className={`meld-group ${selected?"target-selected":""}`} style={{"--owner-color":colorFor(players,meld.ownerId)} as CSSProperties} onClick={onSelect} onKeyDown={e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();onSelect();}}} aria-label={`Select ${owner?.name} meld as a lay-off target`}>
     <span className="meld-meta"><strong>{owner?.name} · {meld.kind}</strong><span>{meld.cards.length} cards</span></span>
     <span className="meld-cards">{meld.cards.map(card=>{
       const contributor=meld.laidOffBy[card.id];
-      return <span className="meld-card" key={card.id} style={contributor?{"--contributor-color":colorFor(players,contributor)} as React.CSSProperties:undefined}>
+      return <span className="meld-card" key={card.id} style={contributor?{"--contributor-color":colorFor(players,contributor)} as CSSProperties:undefined}>
         <CardView card={card} compact/>
         {contributor&&<span className="layoff-credit" title={`Laid off by ${players.find(p=>p.id===contributor)?.name??"another player"}`}>↗</span>}
       </span>;
@@ -37,7 +38,7 @@ function MeldView({meld,players,selected,onSelect}:{meld:Meld;players:Player[];s
 function PlayerField({player,players,game,selectedMeld,onSelectMeld}:{player:Player;players:Player[];game:GameState;selectedMeld:string|null;onSelectMeld:(id:string)=>void}) {
   const melds=game.melds.filter(m=>m.ownerId===player.id);
   const color=colorFor(players,player.id);
-  return <section className="player-field" style={{"--player-color":color} as React.CSSProperties}>
+  return <section className="player-field" style={{"--player-color":color} as CSSProperties}>
     <div className="meld-player-name"><span className="player-color-dot"/><strong>{player.name}</strong><span className="field-hand-count">{player.hand.length} cards</span><Status player={player}/></div>
     <div className="player-melds">{melds.map(m=><MeldView key={m.id} meld={m} players={players} selected={selectedMeld===m.id} onSelect={()=>onSelectMeld(m.id)}/ >)}{melds.length===0&&<span className="no-melds">No melds yet</span>}</div>
   </section>;
@@ -77,8 +78,8 @@ export default function App(){
    if(from<0||to<0)return;
    const [card]=player.hand.splice(from,1);player.hand.splice(to,0,card);setGame(next);
  }
- function handCardDragStart(id:string){return (event:React.DragEvent<HTMLButtonElement>)=>{setDraggedCard(id);event.dataTransfer.effectAllowed="move";event.dataTransfer.setData("text/plain",id);};}
- function handCardDrop(id:string){return (event:React.DragEvent<HTMLButtonElement>)=>{event.preventDefault();const from=draggedCard||event.dataTransfer.getData("text/plain");if(from)reorderHand(from,id);setDraggedCard(null);};}
+ function handCardDragStart(id:string){return (event:DragEvent<HTMLButtonElement>)=>{setDraggedCard(id);event.dataTransfer.effectAllowed="move";event.dataTransfer.setData("text/plain",id);};}
+ function handCardDrop(id:string){return (event:DragEvent<HTMLButtonElement>)=>{event.preventDefault();const from=draggedCard||event.dataTransfer.getData("text/plain");if(from)reorderHand(from,id);setDraggedCard(null);};}
  if(!game)return <main className="app-shell dummy-shell"><header className="topbar"><a className="brand" href="/"><span className="brand-mark">D</span><span>dummy<span className="brand-light">club</span></span></a><span className="table-status"><i/> RULES PROTOTYPE</span></header><section className="setup-screen"><div className="setup-copy"><p className="eyebrow">A RUMMY VARIANT</p><h1>Gather round.<br/>Let's play Dummy.</h1><p className="subtitle">A little strategy, a little greed, and the occasional unfortunate card.</p></div><div className="setup-card"><p className="eyebrow">SET UP THE TABLE</p><label className="setup-label">Number of players</label><div className="player-count-options">{[2,3,4].map(n=><button key={n} className={count===n?"count-option active":"count-option"} onClick={()=>setCount(n)}><strong>{n}</strong><span>players</span></button>)}</div><p className="setup-hint">{count===2?11:count===3?9:7} cards dealt to each player</p><div className="name-fields">{names.slice(0,count).map((name,i)=><label className="setup-label" key={i}>Player {i+1}<input value={name} maxLength={18} onChange={e=>setNames(a=>a.map((v,j)=>i===j?e.target.value:v))}/></label>)}</div><button className="primary-button start-button" onClick={begin}>Shuffle & deal <span>→</span></button><p className="local-note">Local pass-and-play prototype. Keep other players from peeking at your hand.</p></div></section><footer className="footer"><span>DUMMY CLUB · RULES PROTOTYPE</span><span>52 CARDS · 2–4 PLAYERS</span></footer></main>;
  const crownInRow=game.discardRow.some(card=>card.hasCrown);
  const playerPositions=["field-top-left","field-top-right","field-bottom-left","field-bottom-right"];
