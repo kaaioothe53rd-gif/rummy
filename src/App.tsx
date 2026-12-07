@@ -110,6 +110,7 @@ export default function App(){
    const session=dragSession.current;
    if(!session||session.pointerId!==event.pointerId)return;
    if(session.active&&dragPreview&&game){
+     rememberHandPositions();
      const next=structuredClone(game);
      const player=next.players[next.turnIndex];
      const from=player.hand.findIndex(card=>card.id===session.cardId);
