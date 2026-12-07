@@ -52,7 +52,11 @@ export function canAddToMeld(meld: Meld, cards: Card[]): boolean {
   return isValidMeld(combined);
 }
 
-function sortMeldCards(cards: Card[]): Card[] {\n  return [...cards].sort((a, b) => rankValue[a.rank] - rankValue[b.rank] || SUITS.indexOf(a.suit) - SUITS.indexOf(b.suit));\n}\n\nfunction playerHandSize(playerCount: number): number {
+function sortMeldCards(cards: Card[]): Card[] {
+  return [...cards].sort((a, b) => rankValue[a.rank] - rankValue[b.rank] || SUITS.indexOf(a.suit) - SUITS.indexOf(b.suit));
+}
+
+function playerHandSize(playerCount: number): number {
   return playerCount === 2 ? 11 : playerCount === 3 ? 9 : 7;
 }
 
