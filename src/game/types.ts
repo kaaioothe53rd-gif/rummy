@@ -7,7 +7,6 @@ export type Card = {
   id: string;
   suit: Suit;
   rank: Rank;
-  hasCrown?: boolean;
 };
 
 export type PlayerStatus = {
@@ -41,6 +40,8 @@ export type GameState = {
   deck: Card[];
   /** Ordered left to right. The last element is the rightmost card. */
   discardRow: Card[];
+  /** Card currently carrying the crown marker, while it remains in the discard row. */
+  crownCardId?: string;
   melds: Meld[];
   turnIndex: number;
   phase: GamePhase;
