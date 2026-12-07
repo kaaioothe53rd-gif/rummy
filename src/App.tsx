@@ -163,7 +163,7 @@ export default function App(){
      rememberHandPositions();
      const next=structuredClone(game);
      const player=mode==="online"&&online.identity?next.players.find(item=>item.id===online.identity?.playerId):next.players[next.turnIndex];
-     const from=player.hand.findIndex(card=>card.id===session.cardId);
+     const from=player?.hand.findIndex(card=>card.id===session.cardId)??-1;
      if(player&&from>=0){
        const [card]=player.hand.splice(from,1);
        player.hand.splice(Math.max(0,Math.min(dragPreview.index,player.hand.length)),0,card);
