@@ -103,8 +103,7 @@ export default function App(){
      skipNextHandClick.current=true;
    }
    const index=getInsertionIndex(event.clientX,session.cardId);
-   if(dragPreview?.cardId===session.cardId&&dragPreview.index===index)return;
-   rememberHandPositions();
+   if(!(dragPreview?.cardId===session.cardId&&dragPreview.index===index))rememberHandPositions();
    setDragPreview({cardId:session.cardId,x:event.clientX,y:event.clientY,index});
  }
  function handleHandPointerUp(event:ReactPointerEvent<HTMLDivElement>){
@@ -122,6 +121,7 @@ export default function App(){
    }
    dragSession.current=null;
    setDragPreview(null);
+   if(session.active)window.setTimeout(()=>{skipNextHandClick.current=false;},0);
  }
  function handleHandPointerCancel(){
    dragSession.current=null;
