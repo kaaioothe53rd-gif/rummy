@@ -106,9 +106,17 @@ export default function App(){
    if(!(dragPreview?.cardId===session.cardId&&dragPreview.index===index))rememberHandPositions();
    setDragPreview({cardId:session.cardId,x:event.clientX,y:event.clientY,index});
  }
+ function stopHandSlideAnimations(){
+   handContainerRef.current?.querySelectorAll<HTMLElement>("[data-hand-card]").forEach(node=>{
+     node.style.transition="none";
+     node.style.transform="";
+   });
+ }
  function handleHandPointerUp(event:ReactPointerEvent<HTMLDivElement>){
    const session=dragSession.current;
    if(!session||session.pointerId!==event.pointerId)return;
+   // Cancel any in-flight FLIP transforms before committing the new order.
+   stopHandSlideAnimations();
    if(session.active&&dragPreview&&game){
      rememberHandPositions();
      const next=structuredClone(game);
@@ -125,6 +133,7 @@ export default function App(){
    if(session.active)window.setTimeout(()=>{skipNextHandClick.current=false;},0);
  }
  function handleHandPointerCancel(){
+   stopHandSlideAnimations();
    dragSession.current=null;
    setDragPreview(null);
  }
