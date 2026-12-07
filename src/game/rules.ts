@@ -52,6 +52,10 @@ export function canAddToMeld(meld: Meld, cards: Card[]): boolean {
   return isValidMeld(combined);
 }
 
+function sortMeldCards(cards: Card[]): Card[] {
+  return [...cards].sort((a, b) => rankValue[a.rank] - rankValue[b.rank] || SUITS.indexOf(a.suit) - SUITS.indexOf(b.suit));
+}
+
 function playerHandSize(playerCount: number): number {
   return playerCount === 2 ? 11 : playerCount === 3 ? 9 : 7;
 }
@@ -74,13 +78,14 @@ export function startGame(
     for (const player of players) player.hand.push(deck.pop()!);
   }
 
-  const crownCard = { ...deck.pop()!, hasCrown: true };
+  const crownCard = deck.pop()!;
   const firstPlayer = Math.floor(random() * players.length);
 
   return {
     players,
     deck,
     discardRow: [crownCard],
+    crownCardId: crownCard.id,
     melds: [],
     turnIndex: firstPlayer,
     phase: "phase1",
@@ -169,12 +174,15 @@ export function pickUpDiscardMeld(
   next.melds.push({
     id: `meld-${next.melds.length + 1}`,
     ownerId: nextPlayer.id,
-    cards: [...handCards, ...collectedMeldCards],
+    cards: sortMeldCards([...handCards, ...collectedMeldCards]),
     laidOffBy: {},
     kind: meldCards.every((card) => card.rank === meldCards[0].rank) ? "set" : "run",
   });
 
-  if (collected.some((card) => card.hasCrown)) nextPlayer.status.crowned = true;
+  if (collected.some((card) => card.id === next.crownCardId)) {
+    nextPlayer.status.crowned = true;
+    next.crownCardId = undefined;
+  }
   nextPlayer.status.darkness = false;
   next.phase = "phase2";
   next.message = `${nextPlayer.name} picked up the discard row and made a meld.`;
@@ -194,7 +202,7 @@ export function meldFromHand(state: GameState, cardIds: string[]): GameState {
   next.melds.push({
     id: `meld-${next.melds.length + 1}`,
     ownerId: nextPlayer.id,
-    cards,
+    cards: sortMeldCards(cards),
     laidOffBy: {},
     kind: cards.every((card) => card.rank === cards[0].rank) ? "set" : "run",
   });
@@ -216,7 +224,7 @@ export function layOff(state: GameState, meldId: string, cardIds: string[]): Gam
   const nextPlayer = currentPlayer(next);
   const nextMeld = next.melds.find((item) => item.id === meldId)!;
   nextPlayer.hand = removeCards(nextPlayer.hand, cardIds);
-  nextMeld.cards.push(...cards);
+  nextMeld.cards = sortMeldCards([...nextMeld.cards, ...cards]);
   for (const card of cards) nextMeld.laidOffBy[card.id] = nextPlayer.id;
   next.message = `${nextPlayer.name} laid off ${cards.length} card${cards.length === 1 ? "" : "s"}.`;
   return next;
