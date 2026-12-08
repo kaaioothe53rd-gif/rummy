@@ -510,7 +510,7 @@ h1 { margin-bottom: 8px; font-size: clamp(32px, 4vw, 46px); letter-spacing: -1.3
 .dark-mode-active .page-heading { background-color:#10232d !important; color:#d9f5fb; border-color:#28505e !important; }
 .dark-mode-active .player-field { box-shadow:inset 0 0 28px #00d9ff0a; }
 .dark-mode-active .meld-group { background:#102b37; border-color:#00d9ff88; box-shadow:0 0 12px #00d9ff20; opacity:.86; }
-.dark-mode-active .meld-card .playing-card { opacity:.58; border:2px solid #39eaff !important; box-shadow:0 0 7px #00d9ffbb, inset 0 0 9px #00d9ff22; }
+.dark-mode-active .meld-card.dark-simulated-card .playing-card { opacity:.58; border:2px solid #39eaff !important; box-shadow:0 0 7px #00d9ffbb, inset 0 0 9px #00d9ff22; }
 .dark-mode-active .action-instructions strong,
 .dark-mode-active h1,.dark-mode-active h2,.dark-mode-active .meld-player-name>strong { color:#b9f5ff; }
 .dark-mode-active .action-instructions span,
