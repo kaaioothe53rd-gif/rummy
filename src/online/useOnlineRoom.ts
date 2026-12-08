@@ -14,7 +14,7 @@ export type OnlineAction =
   | { type: "pickup"; handCardIds: string[]; discardCardIds: string[] }
   | { type: "meld"; cardIds: string[] }
   | { type: "layoff"; meldId: string; cardIds: string[] }
-  | { type: "discard"; cardId: string };
+  | { type: "discard"; cardId: string }\n  | { type: "dark-knock"; actions: ({ type: "meld"; cardIds: string[] } | { type: "layoff"; meldId: string; cardIds: string[] })[]; discardCardId: string };
 
 const STORAGE_KEY = "dummy-online-room";
 
