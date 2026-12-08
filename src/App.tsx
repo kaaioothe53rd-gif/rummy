@@ -162,7 +162,7 @@ export default function App(){
      const discardCardId=handSel[0];
      if(mode==="online")online.sendAction({type:"dark-knock",actions:darkActions,discardCardId});
      else if(darkBaseGame.current){try{setGame(resolveDarkKnock(darkBaseGame.current,darkActions,discardCardId));}catch(e){setError(e instanceof Error?e.message:"Dark Knock failed.");}}
-     setDarkMode(false);setDarkActions([]);darkBaseGame.current=null;setHandSel([]);setSelectedMeld(null);return;
+     setDarkMode(false);setDarkActions([]);if(mode!=="online")darkBaseGame.current=null;setHandSel([]);setSelectedMeld(null);return;
    }
    act(()=>discardFromHand(game,handSel[0]),{type:"discard",cardId:handSel[0]});
  }
