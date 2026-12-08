@@ -25,6 +25,16 @@ export function startGame(names:string[],random:()=>number=Math.random):GameStat
  return {players,deck,discardRow:[crown],crownCardId:crown.id,melds:[],turnIndex,phase:"phase1",status:"playing",message:`${players[turnIndex].name} goes first.`,assistDiscards:[],assistUsedThisTurn:false,currentTurnMeldIds:[]};
 }
 function current(s:GameState):Player{return s.players[s.turnIndex];}
+type PenaltyKey = "greedyLayOffAssist"|"layOffDiscard"|"fullDiscard"|"stupid"|"crownAssist"|"greedyAssist";
+function addPenalty(player:Player,key:PenaltyKey):void {
+ player.status[key]=true;
+ player.penalties??={};
+ player.penalties[key]=(player.penalties[key]??0)+1;
+}
+function penaltyCount(player:Player,key:PenaltyKey):number {
+ return player.penalties?.[key]??(player.status[key]?1:0);
+}
+
 function requirePhase(s:GameState,p:GameState["phase"]):void{if(s.status!=="playing")throw new Error("The game has already ended.");if(s.phase!==p)throw new Error(`This action is only available during ${p}.`);}
 function getCards(hand:Card[],ids:string[]):Card[]{if(!ids.length||new Set(ids).size!==ids.length)throw new Error("Select one or more different cards.");const cards=ids.map(id=>hand.find(c=>c.id===id));if(cards.some(c=>!c))throw new Error("One or more selected cards are not in your hand.");return cards as Card[];}
 function remove(hand:Card[],ids:string[]):Card[]{const set=new Set(ids);return hand.filter(c=>!set.has(c.id));}
@@ -39,10 +49,12 @@ export function pickUpDiscardMeld(s:GameState,handIds:string[],discardIds:string
  np.hand=remove(np.hand,handIds);np.hand.push(...extras);n.discardRow=n.discardRow.slice(0,left);
  n.melds.push({id:`meld-${n.melds.length+1}`,ownerId:np.id,cards:sortCards([...hand,...used]),laidOffBy:{},kind:meldCards.every(c=>c.rank===meldCards[0].rank)?"set":"run"});n.currentTurnMeldIds=[...(n.currentTurnMeldIds??[]),n.melds[n.melds.length-1].id];
  if(collected.some(c=>c.id===n.crownCardId)){np.status.crowned=true;n.crownCardId=undefined;}
+ const collectedIds=new Set(collected.map(c=>c.id));
  for(const marker of n.assistDiscards??[])if(collected.some(c=>c.id===marker.cardId)&&used.some(c=>c.id===marker.cardId)){
-   if(marker.kind==="crown"&&used.some(c=>c.id===s.crownCardId)){const assister=n.players.find(x=>x.id===marker.playerId)!;assister.status.crownAssist=true;assister.status.crownAssistWarning=false;}
-   if(marker.kind==="greedy"&&used.some(isGreedyCard))n.players.find(x=>x.id===marker.playerId)!.status.greedyAssist=true;
+   if(marker.playerId!==np.id&&marker.kind==="crown"&&used.some(c=>c.id===s.crownCardId)){const assister=n.players.find(x=>x.id===marker.playerId)!;addPenalty(assister,"crownAssist");assister.status.crownAssistWarning=false;}
+   if(marker.playerId!==np.id&&marker.kind==="greedy"&&used.some(isGreedyCard))addPenalty(n.players.find(x=>x.id===marker.playerId)!,"greedyAssist");
  }
+ n.assistDiscards=(n.assistDiscards??[]).filter(marker=>!collectedIds.has(marker.cardId));
  if(n.previousTurnAssist?.nextPlayerId===np.id&&(n.previousTurnAssist.discardCardId&&used.some(c=>c.id===n.previousTurnAssist!.discardCardId)))n.assistUsedThisTurn=true;
  np.status.darkness=false;np.status.crownAssistWarning=false;np.status.greedyAssistWarning=false;n.phase="phase2";n.message=`${np.name} picked up the discard row and made a meld.`;return n;
 }
@@ -54,7 +66,7 @@ export function meldFromHand(s:GameState,ids:string[],allowDarkness=false):GameS
 export function layOff(s:GameState,meldId:string,ids:string[],allowDarkness=false):GameState {
  requirePhase(s,"phase2");const p=current(s);if(p.status.darkness&&!allowDarkness)throw new Error("Darkness prevents laying off.");
  const cards=getCards(p.hand,ids),meld=s.melds.find(m=>m.id===meldId);if(!meld)throw new Error("That meld no longer exists.");if(!canAddToMeld(meld,cards))throw new Error("Those cards cannot extend that meld.");if(p.hand.length-cards.length<1)throw new Error("You cannot lay off your entire hand. Keep at least one card.");
- const n=structuredClone(s),np=current(n),nm=n.melds.find(m=>m.id===meldId)!;np.hand=remove(np.hand,ids);nm.cards=sortCards([...nm.cards,...cards]);for(const c of cards){nm.laidOffBy[c.id]=np.id;if(isGreedyCard(c)&&nm.ownerId!==np.id)n.players.find(x=>x.id===nm.ownerId)!.status.greedyLayOffAssist=true;}
+ const n=structuredClone(s),np=current(n),nm=n.melds.find(m=>m.id===meldId)!;np.hand=remove(np.hand,ids);nm.cards=sortCards([...nm.cards,...cards]);for(const c of cards){nm.laidOffBy[c.id]=np.id;if(isGreedyCard(c)&&nm.ownerId!==np.id)addPenalty(n.players.find(x=>x.id===nm.ownerId)!,"greedyLayOffAssist");}
  if(n.previousTurnAssist?.nextPlayerId===np.id&&n.previousTurnAssist.meldIds.includes(meldId))n.assistUsedThisTurn=true;
  n.message=`${np.name} laid off ${cards.length} card${cards.length===1?"":"s"}.`;return n;
 }
@@ -83,7 +95,7 @@ function isFlushKnock(s:GameState,playerId:string):boolean {
 export function discardFromHand(s:GameState,cardId:string,darkKnock=false):GameState {
  requirePhase(s,"phase2");const p=current(s),card=p.hand.find(c=>c.id===cardId);if(!card)throw new Error("That card is not in your hand.");
  const n=structuredClone(s),np=current(n),couldLay=canLayOffCard(card,n.melds),greedy=isGreedyCard(card),full=isFullDiscard(card,n.discardRow),crown=n.crownCardId?n.discardRow.find(c=>c.id===n.crownCardId):undefined;
- if(couldLay)np.status.layOffDiscard=true;if(full)np.status.fullDiscard=true;
+ if(couldLay)addPenalty(np,"layOffDiscard");if(full)addPenalty(np,"fullDiscard");
  if(crown&&canFormWithPair(card,crown))np.status.crownAssistWarning=true;
  const greedyAssistPossible=canFormWithMissingGreedyPair(card,n.discardRow);
  if(greedyAssistPossible)np.status.greedyAssistWarning=true;
@@ -97,7 +109,7 @@ export function discardFromHand(s:GameState,cardId:string,darkKnock=false):GameS
    const flush=isFlushKnock(n,np.id);
    if(flush&&darkKnock){np.status.darkFlushKnock=true;np.status.darkKnock=false;np.status.flushKnock=false;}
    else if(flush)np.status.flushKnock=true;
-   if(n.assistUsedThisTurn&&n.previousTurnAssist?.playerId!==np.id)n.players.find(x=>x.id===n.previousTurnAssist!.playerId)!.status.stupid=true;
+   if(n.assistUsedThisTurn&&n.previousTurnAssist?.playerId!==np.id)addPenalty(n.players.find(x=>x.id===n.previousTurnAssist!.playerId)!,"stupid");
    end(n,"knock");n.winnerId=np.id;n.message=`${np.name} knocked and ended the game.`;return n;
  }
  const previous={playerId:np.id,nextPlayerId:n.players[(n.turnIndex+1)%n.players.length].id,meldIds:[...(n.currentTurnMeldIds??[])],discardCardId:cardId};
@@ -123,7 +135,7 @@ export function calculateScores(s:GameState):Record<string,number>{
   for(const m of s.melds)for(const c of m.cards){const contributor=m.laidOffBy[c.id];if(contributor===p.id)score+=cardScore(c);else if(!contributor&&m.ownerId===p.id)score+=cardScore(c);}
   const st=p.status;
   score+=(st.crowned?50:0)+(st.layOffEnd?50:0)+(st.greedyEnd?50:0)+(st.knock?50:0);
-  score-=((st.greedyLayOffAssist?50:0)+(st.layOffDiscard?50:0)+(st.fullDiscard?50:0)+(st.stupid?50:0)+(st.crownAssist?50:0)+(st.greedyAssist?50:0));
+  score-=50*(penaltyCount(p,"greedyLayOffAssist")+penaltyCount(p,"layOffDiscard")+penaltyCount(p,"fullDiscard")+penaltyCount(p,"stupid")+penaltyCount(p,"crownAssist")+penaltyCount(p,"greedyAssist"));
   if(st.darkFlushKnock)score*=4;else{if(st.darkKnock)score*=2;if(st.flushKnock)score*=2;}
   result[p.id]=score*(st.darkness?2:1);
  }
