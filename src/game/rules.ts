@@ -43,7 +43,7 @@ export function pickUpDiscardMeld(s:GameState,handIds:string[],discardIds:string
    if(marker.kind==="crown"&&used.some(c=>c.id===s.crownCardId))n.players.find(x=>x.id===marker.playerId)!.status.crownAssist=true;
    if(marker.kind==="greedy"&&used.some(isGreedyCard))n.players.find(x=>x.id===marker.playerId)!.status.greedyAssist=true;
  }
- if(n.previousTurnAssist?.nextPlayerId===np.id&&(n.previousTurnAssist.discardCardId&&collected.some(c=>c.id===n.previousTurnAssist!.discardCardId)))n.assistUsedThisTurn=true;
+ if(n.previousTurnAssist?.nextPlayerId===np.id&&(n.previousTurnAssist.discardCardId&&used.some(c=>c.id===n.previousTurnAssist!.discardCardId)))n.assistUsedThisTurn=true;
  np.status.darkness=false;np.status.crownAssistWarning=false;np.status.greedyAssistWarning=false;n.phase="phase2";n.message=`${np.name} picked up the discard row and made a meld.`;return n;
 }
 export function meldFromHand(s:GameState,ids:string[],allowDarkness=false):GameState {
