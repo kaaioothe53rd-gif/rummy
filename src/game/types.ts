@@ -18,7 +18,8 @@ export type GameState = {
   turnIndex:number; phase:GamePhase; status:"playing"|"finished"; winnerId?:string;
   endReason?:"knock"|"deck-empty"; message:string;
   assistDiscards?:AssistDiscard[];
-  previousTurnAssist?:{playerId:string; nextPlayerId:string; meldIds:string[]; discardCardId?:string};\n  currentTurnMeldIds?:string[];
+  previousTurnAssist?:{playerId:string; nextPlayerId:string; meldIds:string[]; discardCardId?:string};
+  currentTurnMeldIds?:string[];
   assistUsedThisTurn?:boolean;
 };
 export type GameActionResult = {state:GameState;message:string};
