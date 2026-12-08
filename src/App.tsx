@@ -23,6 +23,10 @@ const STATUS_LABELS:Record<string,string> = {
  crownAssist:"Crown Assist",greedyAssist:"Greedy Assist",crownAssistWarning:"⚠ WARNING · Crown Assist",greedyAssistWarning:"⚠ WARNING · Greedy Assist"
 };
 const STATUS_ANIMATIONS = ["knock","darkKnock","flushKnock","darkFlushKnock","crownAssist","greedyAssist","greedyLayOffAssist","layOffDiscard","fullDiscard","stupid"] as const;
+const BONUS_TEXT:Record<string,string> = {
+ knock:"+50",darkKnock:"×2",flushKnock:"×2",darkFlushKnock:"×4",
+ crownAssist:"−50",greedyAssist:"−50",greedyLayOffAssist:"−50",layOffDiscard:"−50",fullDiscard:"−50",stupid:"−50"
+};
 function Status({player}:{player:Player}) {
  const s=player.status;
  return <div className="status-pills">{Object.entries(s).filter(([key,value])=>value&&STATUS_LABELS[key]).map(([key])=><span key={key} className={`status-pill status-${key} ${key.endsWith("Warning")?"warning":""}`}>{STATUS_LABELS[key]}</span>)}</div>;
@@ -43,7 +47,7 @@ function MeldView({meld,players,selected,onSelect,simulatedCardIds}:{meld:Meld;p
 function PlayerField({player,players,game,selectedMeld,onSelectMeld,animation,simulatedCardIds}:{player:Player;players:Player[];game:GameState;selectedMeld:string|null;onSelectMeld:(id:string)=>void;animation:string|null;simulatedCardIds:string[]}) {
   const melds=game.melds.filter(m=>m.ownerId===player.id);
   const color=colorFor(players,player.id);
-  return <section className="player-field" style={{"--player-color":color} as CSSProperties}>{animation&&<div key={animation} className={`bonus-animation ${animation}`}><span>{STATUS_LABELS[animation]??animation}</span></div>}
+  return <section className="player-field" style={{"--player-color":color} as CSSProperties}>{animation&&<div key={animation} className={`bonus-animation ${animation}`}><span>{STATUS_LABELS[animation]??animation}</span><span className="bonus-amount">{BONUS_TEXT[animation]??""}</span></div>}
     <div className="meld-player-name"><span className="player-color-dot"/><strong>{player.name}</strong><span className="field-hand-count">{player.handCount ?? player.hand.length} cards</span><Status player={player}/></div>
     <div className="player-melds">{melds.map(m=><MeldView key={m.id} meld={m} players={players} selected={selectedMeld===m.id} onSelect={()=>onSelectMeld(m.id)} simulatedCardIds={simulatedCardIds}/>)}{melds.length===0&&<span className="no-melds">No melds yet</span>}</div>
   </section>;
