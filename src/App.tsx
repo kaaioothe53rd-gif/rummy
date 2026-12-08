@@ -64,7 +64,7 @@ export default function App(){
  const [darkMode,setDarkMode]=useState(false);
  const [darkActions,setDarkActions]=useState<({type:"meld";cardIds:string[]}|{type:"layoff";meldId:string;cardIds:string[]})[]>([]);
  const darkBaseGame=useRef<GameState|null>(null);
- const previousStatuses=useRef<Record<string,Record<string,boolean>>>({});
+ const previousStatuses=useRef<Record<string,Record<string,number>>>({});
  const [bonusAnimation,setBonusAnimation]=useState<{playerId:string;key:string;nonce:number}|null>(null);
  const [bonusQueue,setBonusQueue]=useState<{playerId:string;key:string;nonce:number}[]>([]);
  const [animationPage,setAnimationPage]=useState(window.location.pathname==="/animations");
@@ -107,10 +107,19 @@ export default function App(){
    if(!game)return;
    for(const p of game.players){
      const before=previousStatuses.current[p.id]??{};
+     const currentValues:Record<string,number>={};
      for(const key of STATUS_ANIMATIONS){
-       if(p.status[key]&&!before[key])setBonusQueue(queue=>[...queue,{playerId:p.id,key,nonce:Date.now()+queue.length}]);
+       const isPenalty=PENALTY_KEYS.includes(key as typeof PENALTY_KEYS[number]);
+       const count=isPenalty
+         ?p.penalties?.[key as typeof PENALTY_KEYS[number]]??(p.status[key]?1:0)
+         :p.status[key]?1:0;
+       currentValues[key]=count;
+       const previousCount=before[key]??0;
+       for(let occurrence=previousCount;occurrence<count;occurrence++){
+         setBonusQueue(queue=>[...queue,{playerId:p.id,key,nonce:Date.now()+occurrence+queue.length}]);
+       }
      }
-     previousStatuses.current[p.id]={...p.status};
+     previousStatuses.current[p.id]=currentValues;
    }
  },[game]);
  useEffect(()=>{if(!bonusAnimation&&bonusQueue.length)setBonusAnimation(bonusQueue[0]);},[bonusAnimation,bonusQueue]);
