@@ -4,7 +4,7 @@ import path from "node:path";
 import express from "express";
 import { randomBytes, randomUUID } from "node:crypto";
 import { Server } from "socket.io";
-import { startGame, drawFromDeck, pickUpDiscardMeld, meldFromHand, layOff, discardFromHand } from "../src/game/rules";
+import { startGame, drawFromDeck, pickUpDiscardMeld, meldFromHand, layOff, discardFromHand, resolveDarkKnock } from "../src/game/rules";
 import type { GameState } from "../src/game/types";
 
 type Member = { playerId: string; name: string; socketId: string | null; connected: boolean; disconnectTimer?: ReturnType<typeof setTimeout> };
@@ -14,7 +14,7 @@ type GameAction =
   | { type: "pickup"; handCardIds: string[]; discardCardIds: string[] }
   | { type: "meld"; cardIds: string[] }
   | { type: "layoff"; meldId: string; cardIds: string[] }
-  | { type: "discard"; cardId: string };
+  | { type: "discard"; cardId: string }\n  | { type: "dark-knock"; actions: ({ type: "meld"; cardIds: string[] } | { type: "layoff"; meldId: string; cardIds: string[] })[]; discardCardId: string };
 
 const PORT = Number(process.env.PORT ?? 3001);
 const allowedOrigin = process.env.CLIENT_ORIGIN?.split(",").map((v) => v.trim()).filter(Boolean);
@@ -168,7 +168,7 @@ io.on("connection", (socket) => {
         case "pickup": room.game = pickUpDiscardMeld(game, action.handCardIds, action.discardCardIds); break;
         case "meld": room.game = meldFromHand(game, action.cardIds); break;
         case "layoff": room.game = layOff(game, action.meldId, action.cardIds); break;
-        case "discard": room.game = discardFromHand(game, action.cardId); break;
+        case "discard": room.game = discardFromHand(game, action.cardId); break;\n        case "dark-knock": room.game = resolveDarkKnock(game, action.actions, action.discardCardId); break;
         default: throw new Error("Unknown game action.");
       }
       broadcastRoom(room);
