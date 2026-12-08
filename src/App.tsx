@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { CSSProperties, PointerEvent as ReactPointerEvent } from "react";
-import { calculateScores, cardScore, discardFromHand, drawFromDeck, isGreedyCard, isValidMeld, layOff, meldFromHand, pickUpDiscardMeld, startGame } from "./game/rules";
+import { calculateScores, cardScore, discardFromHand, drawFromDeck, isGreedyCard, isValidMeld, layOff, meldFromHand, pickUpDiscardMeld, resolveDarkKnock, startGame } from "./game/rules";
 import type { Card, GameState, Meld, Player } from "./game/types";
 import { useOnlineRoom } from "./online/useOnlineRoom";
 
@@ -33,10 +33,10 @@ function MeldView({meld,players,selected,onSelect}:{meld:Meld;players:Player[];s
     })}</span>
   </div>;
 }
-function PlayerField({player,players,game,selectedMeld,onSelectMeld}:{player:Player;players:Player[];game:GameState;selectedMeld:string|null;onSelectMeld:(id:string)=>void}) {
+function PlayerField({player,players,game,selectedMeld,onSelectMeld,animation}:{player:Player;players:Player[];game:GameState;selectedMeld:string|null;onSelectMeld:(id:string)=>void;animation:string|null}) {
   const melds=game.melds.filter(m=>m.ownerId===player.id);
   const color=colorFor(players,player.id);
-  return <section className="player-field" style={{"--player-color":color} as CSSProperties}>
+  return <section className="player-field" style={{"--player-color":color} as CSSProperties}>{animation&&<div key={animation} className={`bonus-animation ${animation}`}><span>{STATUS_LABELS[animation]??animation}</span></div>}
     <div className="meld-player-name"><span className="player-color-dot"/><strong>{player.name}</strong><span className="field-hand-count">{player.handCount ?? player.hand.length} cards</span><Status player={player}/></div>
     <div className="player-melds">{melds.map(m=><MeldView key={m.id} meld={m} players={players} selected={selectedMeld===m.id} onSelect={()=>onSelectMeld(m.id)}/>)}{melds.length===0&&<span className="no-melds">No melds yet</span>}</div>
   </section>;
@@ -48,7 +48,7 @@ export default function App(){
  const online=useOnlineRoom(mode==="online");
  const [count,setCount]=useState(2);
  const [names,setNames]=useState(["Player 1","Player 2","Player 3","Player 4"]);
- const [game,setGame]=useState<GameState|null>(null);
+ const [game,setGame]=useState<GameState|null>(null);\n const [darkMode,setDarkMode]=useState(false);\n const [darkActions,setDarkActions]=useState<({type:"meld";cardIds:string[]}|{type:"layoff";meldId:string;cardIds:string[]})[]>([]);\n const darkBaseGame=useRef<GameState|null>(null);\n const previousStatuses=useRef<Record<string,Record<string,boolean>>>({});\n const [bonusAnimation,setBonusAnimation]=useState<{playerId:string;key:string;nonce:number}|null>(null);\n const [animationPage,setAnimationPage]=useState(window.location.pathname==="/animations");
  const [handSel,setHandSel]=useState<string[]>([]);
  const [rowSel,setRowSel]=useState<string[]>([]);
  const [selectedMeld,setSelectedMeld]=useState<string|null>(null);
@@ -82,7 +82,16 @@ export default function App(){
    }
    setGame(snapshot);
  },[mode,online.game,online.identity?.playerId]);
- const current=game?.players[game.turnIndex];
+ useEffect(()=>{
+   if(!game)return;
+   for(const p of game.players){
+     const before=previousStatuses.current[p.id]??{};
+     for(const key of STATUS_ANIMATIONS){
+       if(p.status[key]&&!before[key])setBonusAnimation({playerId:p.id,key,nonce:Date.now()});
+     }
+     previousStatuses.current[p.id]={...p.status};
+   }
+ },[game]);\n const current=game?.players[game.turnIndex];
  const localPlayer=mode==="online"&&online.identity?game?.players.find(player=>player.id===online.identity?.playerId):current;
  const isMyTurn=mode!=="online"||current?.id===online.identity?.playerId;
  const hand=localPlayer?.hand??[];
@@ -131,11 +140,36 @@ export default function App(){
  }catch(e){setError(e instanceof Error?e.message:"Could not start.");}}
  function toggle(list:string[],set:(v:string[])=>void,id:string){if(mode==="online"&&!isMyTurn)return;set(list.includes(id)?list.filter(x=>x!==id):[...list,id]);setError("");}
  function pickup(){if(game)act(()=>pickUpDiscardMeld(game,handSel,rowSel),{type:"pickup",handCardIds:handSel,discardCardIds:rowSel});}
- function meld(){if(game)act(()=>meldFromHand(game,handSel),{type:"meld",cardIds:handSel});}
- function discard(){if(game&&handSel.length===1)act(()=>discardFromHand(game,handSel[0]),{type:"discard",cardId:handSel[0]});}
+ function meld(){
+   if(!game)return;
+   if(darkMode){try{const next=meldFromHand(game,handSel,true);setGame(next);setDarkActions(a=>[...a,{type:"meld",cardIds:[...handSel]}]);setHandSel([]);setError("");}catch(e){setError(e instanceof Error?e.message:"Invalid simulated meld.");}return;}
+   act(()=>meldFromHand(game,handSel),{type:"meld",cardIds:handSel});
+ }
+ function discard(){
+   if(!game||handSel.length!==1)return;
+   if(darkMode){
+     if(hand.length!==1){setError("Dark Mode only becomes real when this discard Knocks. Cancel Dark Mode to end your turn normally.");return;}
+     const discardCardId=handSel[0];
+     if(mode==="online")online.sendAction({type:"dark-knock",actions:darkActions,discardCardId});
+     else if(darkBaseGame.current){try{setGame(resolveDarkKnock(darkBaseGame.current,darkActions,discardCardId));}catch(e){setError(e instanceof Error?e.message:"Dark Knock failed.");}}
+     setDarkMode(false);setDarkActions([]);darkBaseGame.current=null;setHandSel([]);setSelectedMeld(null);return;
+   }
+   act(()=>discardFromHand(game,handSel[0]),{type:"discard",cardId:handSel[0]});
+ }
+ function enterDarkMode(){
+   if(!game||!localPlayer?.status.darkness||!isMyTurn||game.phase!=="phase2")return;
+   darkBaseGame.current=structuredClone(game);setDarkActions([]);setDarkMode(true);setHandSel([]);setSelectedMeld(null);setError("");
+ }
+ function cancelDarkMode(){
+   if(!darkMode)return;
+   if(mode==="online"&&online.game){const snapshot=structuredClone(online.game);const p=snapshot.players.find(x=>x.id===online.identity?.playerId);if(p){const order=onlineHandOrder.current.get(p.id)??[];const map=new Map(p.hand.map(card=>[card.id,card]));p.hand=[...order.filter(id=>map.has(id)).map(id=>map.get(id)!),...p.hand.filter(card=>!order.includes(card.id))];}setGame(snapshot);}
+   else if(darkBaseGame.current)setGame(structuredClone(darkBaseGame.current));
+   setDarkMode(false);setDarkActions([]);darkBaseGame.current=null;setHandSel([]);setSelectedMeld(null);
+ }
  function chooseMeld(id:string){
-   if(!game||!isMyTurn||game.phase!=="phase2"||locked||game.status!=="playing")return;
+   if(!game||!isMyTurn||game.phase!=="phase2"||(locked&&!darkMode)||game.status!=="playing")return;
    if(!handSel.length){setSelectedMeld(selectedMeld===id?null:id);return;}
+   if(darkMode){try{const next=layOff(game,id,handSel,true);setGame(next);setDarkActions(a=>[...a,{type:"layoff",meldId:id,cardIds:[...handSel]}]);setHandSel([]);setSelectedMeld(null);setError("");}catch(e){setSelectedMeld(id);setError(e instanceof Error?e.message:"Those cards cannot be laid off there.");}return;}
    try{act(()=>layOff(game,id,handSel),{type:"layoff",meldId:id,cardIds:handSel});}catch(e){setSelectedMeld(id);setError(e instanceof Error?e.message:"Those cards cannot be laid off there.");}
  }
  function getInsertionIndex(clientX:number,cardId:string){
@@ -242,7 +276,7 @@ export default function App(){
    flipPositions.current=null;
  },[dragPreview?.index,dragPreview?.cardId]);
 
- if(!game)return <main className="app-shell dummy-shell">
+ if(animationPage)return <main className="app-shell dummy-shell animation-gallery"><header className="topbar"><a className="brand" href="/" onClick={e=>{e.preventDefault();history.pushState({},"","/");setAnimationPage(false);}}><span className="brand-mark">D</span><span>dummy<span className="brand-light">club</span></span></a><span className="table-status">ANIMATION GALLERY</span></header><section className="page-heading"><p className="eyebrow">THE LITTLE THEATRE OF MISFORTUNE</p><h1>Bonus animations.</h1><p className="subtitle">A preview of every status celebration and penalty.</p></section><div className="animation-gallery-grid">{STATUS_ANIMATIONS.map(key=><div className="animation-demo" key={key}><div className={`bonus-animation ${key}`}><span>{STATUS_LABELS[key]}</span></div><strong>{STATUS_LABELS[key]}</strong><small>{key==="darkFlushKnock"?"A prismatic eclipse.":key==="flushKnock"?"A saturated rainbow sweep.":key==="stupid"?"A brief, tragic wobble.":"A crisp burst of light and card-like motion."}</small></div>)}</div><footer className="footer"><a href="/" onClick={e=>{e.preventDefault();history.pushState({},"","/");setAnimationPage(false);}}>← Back to the table</a></footer></main>;\n if(!game)return <main className="app-shell dummy-shell">
  <header className="topbar"><a className="brand" href="/"><span className="brand-mark">D</span><span>dummy<span className="brand-light">club</span></span></a><span className="table-status"><i/> {mode==="online"?"ONLINE TABLE":"RULES PROTOTYPE"}</span></header>
  <section className="setup-screen">
   <div className="setup-copy"><p className="eyebrow">A RUMMY VARIANT</p><h1>Gather round.<br/>Let's play Dummy.</h1><p className="subtitle">A little strategy, a little greed, and the occasional unfortunate card.</p></div>
@@ -287,22 +321,22 @@ export default function App(){
    return <Fragment key={card.id}>{!isDragged&&dragPreview?.index===index&&<div className="hand-drop-slot" aria-hidden="true"/>}<div className={`hand-card-wrap ${isDragged?"drag-source-hidden":""} ${dealAnimationIds.includes(card.id)?"deal-in":""}`} data-hand-card={isDragged?undefined:card.id} onPointerDown={e=>handleHandPointerDown(card.id,e)} onClick={()=>{if(!isMyTurn)return;if(skipNextHandClick.current){skipNextHandClick.current=false;return;}toggle(handSel,setHandSel,card.id);}}><CardView card={card} selected={handSel.includes(card.id)}/></div></Fragment>;
  });
  return <main className="app-shell dummy-shell">
- <header className="topbar"><a className="brand" href="/" onClick={e=>{e.preventDefault();setGame(null);}}><span className="brand-mark">D</span><span>dummy<span className="brand-light">club</span></span></a><div className="topbar-right"><span className="table-status"><i/> {game.status==="finished"?"GAME FINISHED":"TABLE IN PLAY"}</span><button className="icon-button" disabled={mode==="online"&&game.status==="playing"} onClick={()=>{if(mode==="online"){online.leaveRoom();setMode("local");}setGame(null);}}>↻</button></div></header>
+ <header className="topbar"><a className="brand" href="/" onClick={e=>{e.preventDefault();setGame(null);}}><span className="brand-mark">D</span><span>dummy<span className="brand-light">club</span></span></a><div className="topbar-right"><a className="text-button" href="/animations" onClick={e=>{e.preventDefault();history.pushState({},"","/animations");setAnimationPage(true);}}>Animation gallery ↗</a><span className="table-status"><i/> {game.status==="finished"?"GAME FINISHED":darkMode?"DARK SIMULATION":"TABLE IN PLAY"}</span><button className="icon-button" disabled={mode==="online"&&game.status==="playing"} onClick={()=>{if(mode==="online"){online.leaveRoom();setMode("local");}setGame(null);}}>↻</button></div></header>
  <section className="page-heading game-title-row"><div><p className="eyebrow">THE PRIVATE TABLE</p><h1>Dummy.</h1><p className="subtitle">{game.status==="finished"?(game.endReason==="knock"?"A player knocked.":"The draw deck ran out."):`${current?.name}'s turn · ${game.phase==="phase1"?"Phase 1 · Draw":"Phase 2 · Play"}`}</p></div><div className="round-chip"><span className="round-dot"/>{game.players.length} PLAYERS <b>{game.deck.length} IN DECK</b></div></section>
  <section className="dummy-layout"><div className="table-column">
  <div className="table-stage">
- {game.players.map((p,i)=><div key={p.id} className={`stage-field ${playerPositions[i]}`}><PlayerField player={p} players={game.players} game={game} selectedMeld={selectedMeld} onSelectMeld={chooseMeld}/></div>)}
+ {game.players.map((p,i)=><div key={p.id} className={`stage-field ${playerPositions[i]}`}><PlayerField player={p} players={game.players} game={game} selectedMeld={selectedMeld} onSelectMeld={chooseMeld} animation={bonusAnimation?.playerId===p.id?bonusAnimation.key:null}/></div>)}
  <div className="felt-table dummy-felt"><div className="table-grain"/>
  <div className="table-center dummy-piles"><div className="pile-group"><span className="pile-label">DRAW DECK</span><button className="deck-button" disabled={!isMyTurn||game.phase!=="phase1"||game.status!=="playing"||game.deck.length===0} onClick={()=>act(()=>drawFromDeck(game),{type:"draw"})}><CardBack/><span className="deck-count">{game.deck.length}</span></button></div><div className="table-divider"><span className={crownInRow?"crown-marker":"empty-crown-marker"}>{crownInRow?"♛":"✦"}</span></div><div className="pile-group discard-pile-group"><span className="pile-label">DISCARD ROW · LEFT → RIGHT</span><div className="discard-row">{game.discardRow.map(card=><div className="discard-card-wrap" key={card.id}><CardView card={card} compact selected={rowSel.includes(card.id)} onClick={()=>isMyTurn&&game.phase==="phase1"&&toggle(rowSel,setRowSel,card.id)}/></div>)}{game.discardRow.length===0&&<span className="empty-row">The discard row is empty.</span>}</div></div></div>
  <div className="table-caption">{crownInRow?"♛ THE CROWN IS STILL IN THE DISCARD ROW":"✦ THE CROWN HAS BEEN CLAIMED"}</div></div>
  </div>
  <section className="hand-panel dummy-hand-panel"><div className="hand-heading"><div><p className="eyebrow">{isMyTurn?"YOUR HAND":"YOUR HAND"} · {localPlayer?.name.toUpperCase()}</p><h2>Your hand <span className="hand-count">{hand.length}</span></h2></div><div className="hand-actions"><button className="text-button" onClick={()=>setHandSel([])} disabled={!handSel.length}>Clear selection</button></div></div><div ref={handContainerRef} className={`hand-cards dummy-hand-cards ${dragPreview?"is-reordering":""}`} onPointerMove={handleHandPointerMove} onPointerUp={handleHandPointerUp} onPointerCancel={handleHandPointerCancel}>{handCardNodes}{dragPreview&&dragPreview.index===visibleHand.length&&<div className="hand-drop-slot" aria-hidden="true"/>}{hand.length===0&&<div className="empty-hand">No cards in hand.</div>}{dragPreview&&<div className="hand-drag-ghost" style={{left:dragPreview.x,top:dragPreview.y}}><CardView card={hand.find(card=>card.id===dragPreview.cardId)!} selected={handSel.includes(dragPreview.cardId)}/></div>}</div><div className="hand-footer"><span>{handSel.length} hand card{handSel.length===1?"":"s"} selected</span><span>Drag cards to rearrange your hand.</span></div></section>
  {(error||online.error)&&<div className="game-error" role="alert">⚠ {error||online.error}</div>}
- {game.status==="playing"?<section className="action-bar">{game.phase==="phase1"?<><div className="action-instructions"><strong>Phase 1 · Draw</strong><span>{isMyTurn?"Draw one card, or meld using your hand and the discard row.":`Waiting for ${current?.name} to draw or pick up.`}</span></div><button className="secondary-action" disabled={!handSel.length||!rowSel.length} onClick={pickup}>Pick up & meld <span>↗</span></button></>:<><div className="action-instructions"><strong>Phase 2 · Play</strong><span>{!isMyTurn?`Waiting for ${current?.name} to play.`:locked?"Darkness: you may only discard.":"Meld selected cards, or select a meld to lay them off. Then discard one card."}</span></div><div className="action-buttons"><button className="secondary-action" disabled={!canMeld} onClick={meld}>Meld selected</button><button className="discard-button end-turn-button" disabled={!canDiscard} onClick={discard}>Discard & end turn <span>→</span></button></div></>}</section>:<section className="score-panel"><p className="eyebrow">FINAL SCORES</p><h2>The game is over.</h2><div className="score-list">{game.players.map(p=>{
+ {game.status==="playing"?<section className="action-bar">{game.phase==="phase1"?<><div className="action-instructions"><strong>Phase 1 · Draw</strong><span>{isMyTurn?"Draw one card, or meld using your hand and the discard row.":`Waiting for ${current?.name} to draw or pick up.`}</span></div><button className="secondary-action" disabled={!handSel.length||!rowSel.length} onClick={pickup}>Pick up & meld <span>↗</span></button></>:<><div className="action-instructions"><strong>Phase 2 · Play</strong><span>{!isMyTurn?`Waiting for ${current?.name} to play.`:darkMode?"DARK SIMULATION · Only a successful Knock commits these actions.":locked?"Darkness: enter Dark Mode to attempt a simulated Knock.":"Meld selected cards, or select a meld to lay them off. Then discard one card."}</span></div><div className="action-buttons">{locked&&!darkMode&&isMyTurn&&<button className="secondary-action dark-mode-button" onClick={enterDarkMode}>☾ Enter Dark Mode</button>}{darkMode&&<button className="secondary-action" onClick={cancelDarkMode}>Cancel simulation</button>}<button className="secondary-action" disabled={!canMeld} onClick={meld}>Meld selected</button><button className="discard-button end-turn-button" disabled={!canDiscard||(darkMode&&hand.length!==1)} onClick={discard}>{darkMode?"Dark Knock":"Discard & end turn"} <span>→</span></button></div></>}</section>:<section className="score-panel"><p className="eyebrow">FINAL SCORES</p><h2>The game is over.</h2><div className="score-list">{game.players.map(p=>{
    const handPoints=p.hand.reduce((sum,card)=>sum+cardScore(card),0);
    const fieldPoints=game.melds.reduce((sum,m)=>sum+m.cards.reduce((inner,card)=>inner+(m.laidOffBy[card.id]===p.id?cardScore(card):!m.laidOffBy[card.id]&&m.ownerId===p.id?cardScore(card):0),0),0);
-   const bonus=(p.status.crowned?50:0)+(p.status.layOffEnd?50:0)+(p.status.greedyEnd?50:0)+(p.status.knock?50:0);
-   return <div className="score-row" key={p.id}><div className="score-player"><strong style={{color:colorFor(game.players,p.id)}}>{p.name}</strong><span>Hand −{handPoints} · Field +{fieldPoints} · Bonuses +{bonus}{p.status.darkness?" · Darkness ×2":""}</span><Status player={p}/></div><b className={(scores?.[p.id]??0)>=0?"positive-score":"negative-score"}>{scores?.[p.id]??0}</b></div>;
+   const bonus=(p.status.crowned?50:0)+(p.status.layOffEnd?50:0)+(p.status.greedyEnd?50:0)+(p.status.knock?50:0)-(p.status.greedyLayOffAssist?50:0)-(p.status.layOffDiscard?50:0)-(p.status.fullDiscard?50:0)-(p.status.stupid?50:0)-(p.status.crownAssist?50:0)-(p.status.greedyAssist?50:0);
+   return <div className="score-row" key={p.id}><div className="score-player"><strong style={{color:colorFor(game.players,p.id)}}>{p.name}</strong><span>Hand −{handPoints} · Field +{fieldPoints} · Net bonuses {bonus>=0?"+":""}{bonus}{p.status.darkness?" · Darkness ×2":""}{p.status.darkKnock?" · Dark Knock ×2":""}{p.status.flushKnock?" · Flush Knock ×2":""}{p.status.darkFlushKnock?" · Dark Flush Knock ×4":""}</span><div className="score-hand-cards"><strong>Cards left in hand ({p.hand.length})</strong><div>{p.hand.map(card=><CardView key={card.id} card={card} compact/>)}</div></div><Status player={p}/></div><b className={(scores?.[p.id]??0)>=0?"positive-score":"negative-score"}>{scores?.[p.id]??0}</b></div>;
  })}</div><button className="primary-button start-button" onClick={()=>{if(mode==="online"){online.leaveRoom();setMode("local");}setGame(null);}}>Play another game <span>→</span></button></section>}
  </div></section>
  <footer className="footer"><span>DUMMY CLUB · RULES PROTOTYPE</span><span>THE CROWN TRAVELS WITH ITS CARD</span></footer></main>;
