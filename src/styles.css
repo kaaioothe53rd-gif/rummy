@@ -574,3 +574,5 @@ h1 { margin-bottom: 8px; font-size: clamp(32px, 4vw, 46px); letter-spacing: -1.3
 .bonus-animation.layOffDiscard:before,.bonus-animation.fullDiscard:before,.bonus-animation.layOffDiscard:after,.bonus-animation.fullDiscard:after { border-color:#ed806c; }
 .bonus-animation.crownAssist span { background:#5a4820; border-color:#f0d078; }
 .bonus-animation.greedyAssist span,.bonus-animation.greedyLayOffAssist span { background:#60421d; border-color:#e5a83e; }
+
+html:has(.dark-mode-active),body:has(.dark-mode-active) { background:#07151d; transition:background-color .55s ease; }
