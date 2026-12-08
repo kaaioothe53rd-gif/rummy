@@ -101,7 +101,8 @@ export function resolveDarkKnock(s:GameState,actions:({type:"meld";cardIds:strin
  let n=structuredClone(s);
  for(const a of actions)n=a.type==="meld"?meldFromHand(n,a.cardIds,true):layOff(n,a.meldId,a.cardIds,true);
  if(current(n).hand.length!==1||current(n).hand[0].id!==discardCardId)throw new Error("Dark Mode only becomes real if your final discard Knocks.");
- current(n).status.darkness=true;
+ // A successful Dark Knock consumes Darkness; its own multiplier replaces the ordinary Darkness multiplier.
+ current(n).status.darkness=false;
  return discardFromHand(n,discardCardId,true);
 }
 export function calculateScores(s:GameState):Record<string,number>{
