@@ -583,49 +583,65 @@ h1 { margin-bottom: 8px; font-size: clamp(32px, 4vw, 46px); letter-spacing: -1.3
 html:has(.dark-mode-active),body:has(.dark-mode-active) { background:#07151d; transition:background-color .55s ease; }
 
 
-/* Numeric consequence sits directly beneath the status animation. */
+/* Numeric consequence: bare, high-contrast type beneath the status label. */
 .bonus-animation .bonus-amount {
   position: absolute;
-  top: calc(50% + 31px);
-  z-index: 3;
-  padding: 0;
-  border: 0;
-  border-radius: 0;
-  background: transparent;
-  color: #f4df9b;
-  font: 900 20px/1 system-ui, sans-serif;
-  letter-spacing: .02em;
-  text-transform: none;
-  text-shadow: 0 2px 9px #000b;
-  box-shadow: none;
+  top: calc(50% + 34px);
+  z-index: 4;
+  display: block;
+  width: max-content;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: none !important;
+  color: #fff4c7;
+  font: 950 25px/1 system-ui, sans-serif !important;
+  letter-spacing: .035em;
+  text-transform: none !important;
+  text-align: center;
+  -webkit-text-stroke: 1px #17221f;
+  paint-order: stroke fill;
+  text-shadow: 0 2px 3px #000, 0 3px 10px #000e, 0 0 16px #0009 !important;
+  box-shadow: none !important;
   animation: bonus-value-pop 1.9s cubic-bezier(.16,.8,.22,1) both;
 }
 .bonus-animation.darkKnock .bonus-amount,
-.bonus-animation.darkFlushKnock .bonus-amount { color:#8cf2ff; text-shadow:0 0 12px #00d9ff; }
-.bonus-animation.flushKnock .bonus-amount { color:#fff; text-shadow:0 1px 5px #0009; }
-.bonus-animation.crownAssist .bonus-amount { color:#f4d477; text-shadow:0 0 10px #d6a62c; }
-.bonus-animation.greedyAssist .bonus-amount,
-.bonus-animation.greedyLayOffAssist .bonus-amount { color:#f2b84e; text-shadow:0 0 10px #c77d20; }
-.bonus-animation.layOffDiscard .bonus-amount,
-.bonus-animation.fullDiscard .bonus-amount,
-.bonus-animation.stupid .bonus-amount { color:#ff9a8b; text-shadow:0 0 10px #b8493f; }
-.animation-demo .bonus-animation .bonus-amount {
-  top:calc(50% + 30px);
-  padding:0;
-  border:0;
-  border-radius:0;
-  background:transparent;
-  box-shadow:none;
-  font-size:20px;
-}
-.bonus-animation.darkKnock .bonus-amount,
 .bonus-animation.darkFlushKnock .bonus-amount {
-  color: #8cf2ff;
-  text-shadow: 0 0 12px #00d9ff;
+  color: #a8f5ff;
+  -webkit-text-stroke-color: #05232d;
+  text-shadow: 0 2px 3px #00131a, 0 0 13px #00d9ff, 0 3px 12px #000 !important;
 }
 .bonus-animation.flushKnock .bonus-amount {
   color: #fff;
-  text-shadow: 0 1px 5px #0008;
+  -webkit-text-stroke-color: #31213c;
+  text-shadow: 0 2px 3px #21152c, 0 3px 12px #000 !important;
+}
+.bonus-animation.crownAssist .bonus-amount {
+  color: #ffe38a;
+  -webkit-text-stroke-color: #382b0b;
+  text-shadow: 0 2px 3px #241900, 0 0 12px #d6a62c, 0 3px 12px #000 !important;
+}
+.bonus-animation.greedyAssist .bonus-amount,
+.bonus-animation.greedyLayOffAssist .bonus-amount {
+  color: #ffd078;
+  -webkit-text-stroke-color: #38220a;
+  text-shadow: 0 2px 3px #241300, 0 0 12px #c77d20, 0 3px 12px #000 !important;
+}
+.bonus-animation.layOffDiscard .bonus-amount,
+.bonus-animation.fullDiscard .bonus-amount,
+.bonus-animation.stupid .bonus-amount {
+  color: #ffb0a5;
+  -webkit-text-stroke-color: #3b1715;
+  text-shadow: 0 2px 3px #260b09, 0 0 12px #b8493f, 0 3px 12px #000 !important;
+}
+.animation-demo .bonus-animation .bonus-amount {
+  top: calc(50% + 30px);
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: none !important;
+  box-shadow: none !important;
+  font-size: 25px !important;
 }
 @keyframes bonus-value-pop {
   0% { opacity: 0; transform: translateY(12px) scale(.7); }
