@@ -9,7 +9,8 @@ export type PlayerStatus = {
   greedyLayOffAssist: boolean; layOffDiscard: boolean; fullDiscard: boolean; stupid: boolean;
   crownAssist: boolean; greedyAssist: boolean; crownAssistWarning: boolean; greedyAssistWarning: boolean;
 };
-export type Player = { id: string; name: string; hand: Card[]; handCount?: number; status: PlayerStatus };
+export type PenaltyKey = "greedyLayOffAssist"|"layOffDiscard"|"fullDiscard"|"stupid"|"crownAssist"|"greedyAssist";
+export type Player = { id: string; name: string; hand: Card[]; handCount?: number; status: PlayerStatus; penalties?: Partial<Record<PenaltyKey,number>> };
 export type Meld = { id: string; ownerId: string; cards: Card[]; laidOffBy: Record<string,string>; kind: "set"|"run" };
 export type GamePhase = "phase1"|"phase2"|"discard"|"finished";
 export type AssistDiscard = { cardId:string; playerId:string; kind:"crown"|"greedy" };
