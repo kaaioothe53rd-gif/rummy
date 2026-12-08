@@ -91,7 +91,7 @@ export default function App(){
      }
      previousStatuses.current[p.id]={...p.status};
    }
- },[game]);\n const current=game?.players[game.turnIndex];
+ },[game]);\n useEffect(()=>{if(!bonusAnimation)return;const timer=window.setTimeout(()=>setBonusAnimation(null),2200);return()=>window.clearTimeout(timer);},[bonusAnimation]);\n const current=game?.players[game.turnIndex];
  const localPlayer=mode==="online"&&online.identity?game?.players.find(player=>player.id===online.identity?.playerId):current;
  const isMyTurn=mode!=="online"||current?.id===online.identity?.playerId;
  const hand=localPlayer?.hand??[];
