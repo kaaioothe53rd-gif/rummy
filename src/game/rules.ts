@@ -40,7 +40,7 @@ export function pickUpDiscardMeld(s:GameState,handIds:string[],discardIds:string
  n.melds.push({id:`meld-${n.melds.length+1}`,ownerId:np.id,cards:sortCards([...hand,...used]),laidOffBy:{},kind:meldCards.every(c=>c.rank===meldCards[0].rank)?"set":"run"});n.currentTurnMeldIds=[...(n.currentTurnMeldIds??[]),n.melds[n.melds.length-1].id];
  if(collected.some(c=>c.id===n.crownCardId)){np.status.crowned=true;n.crownCardId=undefined;}
  for(const marker of n.assistDiscards??[])if(collected.some(c=>c.id===marker.cardId)&&used.some(c=>c.id===marker.cardId)){
-   if(marker.kind==="crown"&&used.some(c=>c.id===s.crownCardId))n.players.find(x=>x.id===marker.playerId)!.status.crownAssist=true;
+   if(marker.kind==="crown"&&used.some(c=>c.id===s.crownCardId)){const assister=n.players.find(x=>x.id===marker.playerId)!;assister.status.crownAssist=true;assister.status.crownAssistWarning=false;}
    if(marker.kind==="greedy"&&used.some(isGreedyCard))n.players.find(x=>x.id===marker.playerId)!.status.greedyAssist=true;
  }
  if(n.previousTurnAssist?.nextPlayerId===np.id&&(n.previousTurnAssist.discardCardId&&used.some(c=>c.id===n.previousTurnAssist!.discardCardId)))n.assistUsedThisTurn=true;
