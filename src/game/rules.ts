@@ -65,6 +65,14 @@ function canFormWithPair(card:Card,other:Card):boolean {
  if(card.suit!==other.suit)return false;
  return Math.abs(rankValue[card.rank]-rankValue[other.rank])<=2;
 }
+function canFormWithMissingGreedyPair(card:Card,row:Card[]):boolean {
+ const greedyCards:Card[]=[
+  {id:"hypothetical-Q-♠",rank:"Q",suit:"♠"},
+  {id:"hypothetical-2-♣",rank:"2",suit:"♣"}
+ ];
+ const available=[card,...row];
+ return greedyCards.some(greedy=>available.some((a,i)=>available.slice(i+1).some(b=>isValidMeld([greedy,a,b]))));
+}
 function isFullDiscard(card:Card,row:Card[]):boolean{return row.some((a,i)=>row.slice(i+1).some(b=>isValidMeld([card,a,b])));}
 function isFlushKnock(s:GameState,playerId:string):boolean {
  const cards=s.melds.flatMap(m=>m.cards.filter(c=>m.laidOffBy[c.id]===playerId||(!m.laidOffBy[c.id]&&m.ownerId===playerId)));
@@ -75,10 +83,11 @@ export function discardFromHand(s:GameState,cardId:string,darkKnock=false):GameS
  const n=structuredClone(s),np=current(n),couldLay=canLayOffCard(card,n.melds),greedy=isGreedyCard(card),full=isFullDiscard(card,n.discardRow),crown=n.crownCardId?n.discardRow.find(c=>c.id===n.crownCardId):undefined;
  if(couldLay)np.status.layOffDiscard=true;if(full)np.status.fullDiscard=true;
  if(crown&&canFormWithPair(card,crown))np.status.crownAssistWarning=true;
- const greedyInRow=n.discardRow.find(isGreedyCard);if(greedyInRow&&canFormWithPair(card,greedyInRow))np.status.greedyAssistWarning=true;
+ const greedyAssistPossible=canFormWithMissingGreedyPair(card,n.discardRow);
+ if(greedyAssistPossible)np.status.greedyAssistWarning=true;
  const pending:AssistDiscard[]=[...(n.assistDiscards??[])];
  if(crown&&canFormWithPair(card,crown))pending.push({cardId,playerId:np.id,kind:"crown"});
- if(greedyInRow&&canFormWithPair(card,greedyInRow))pending.push({cardId,playerId:np.id,kind:"greedy"});
+ if(greedyAssistPossible)pending.push({cardId,playerId:np.id,kind:"greedy"});
  np.hand=remove(np.hand,[cardId]);n.discardRow.push(card);n.assistDiscards=pending;
  if(np.hand.length===0){
    if(couldLay)np.status.layOffEnd=true;if(greedy)np.status.greedyEnd=true;np.status.knock=true;
