@@ -89,8 +89,8 @@ export function discardFromHand(s:GameState,cardId:string,darkKnock=false):GameS
    if(n.assistUsedThisTurn&&n.previousTurnAssist?.playerId!==np.id)n.players.find(x=>x.id===n.previousTurnAssist!.playerId)!.status.stupid=true;
    end(n,"knock");n.winnerId=np.id;n.message=`${np.name} knocked and ended the game.`;return n;
  }
- const previous={playerId:np.id,nextPlayerId:n.players[(n.turnIndex+1)%n.players.length].id,meldIds:n.melds.filter(m=>m.ownerId===np.id).map(m=>m.id),discardCardId:cardId};
- n.previousTurnAssist=previous;n.assistUsedThisTurn=false;
+ const previous={playerId:np.id,nextPlayerId:n.players[(n.turnIndex+1)%n.players.length].id,meldIds:[...(n.currentTurnMeldIds??[])],discardCardId:cardId};
+ n.previousTurnAssist=previous;n.assistUsedThisTurn=false;n.currentTurnMeldIds=[];
  n.turnIndex=(n.turnIndex+1)%n.players.length;
  if(n.deck.length===0){end(n,"deck-empty");return n;}
  const next=current(n);next.status.crownAssistWarning=false;next.status.greedyAssistWarning=false;
