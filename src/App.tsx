@@ -30,7 +30,7 @@ const BONUS_TEXT:Record<string,string> = {
 const PENALTY_KEYS = ["greedyLayOffAssist","layOffDiscard","fullDiscard","stupid","crownAssist","greedyAssist"] as const;
 function Status({player}:{player:Player}) {
  const s=player.status;
- return <div className="status-pills">{Object.entries(s).filter(([key,value])=>value&&STATUS_LABELS[key]).map(([key])=><span key={key} className={`status-pill status-${key} ${key.endsWith("Warning")?"warning":""}`}>{STATUS_LABELS[key]}{PENALTY_KEYS.includes(key as typeof PENALTY_KEYS[number])&&(player.penalties?.[key as typeof PENALTY_KEYS[number]]??(s[key as typeof PENALTY_KEYS[number]]?1:0))>1?{` ×${player.penalties?.[key as typeof PENALTY_KEYS[number]]}`}:""}</span>)}</div>;
+ return <div className="status-pills">{Object.entries(s).filter(([key,value])=>value&&STATUS_LABELS[key]).map(([key])=><span key={key} className={`status-pill status-${key} ${key.endsWith("Warning")?"warning":""}`}>{STATUS_LABELS[key]}{PENALTY_KEYS.includes(key as typeof PENALTY_KEYS[number])&&(player.penalties?.[key as typeof PENALTY_KEYS[number]]??(s[key as typeof PENALTY_KEYS[number]]?1:0))>1? ` ×${player.penalties?.[key as typeof PENALTY_KEYS[number]]}` : ""}</span>)}</div>;
 }
 function MeldView({meld,players,selected,onSelect,simulatedCardIds}:{meld:Meld;players:Player[];selected:boolean;onSelect:()=>void;simulatedCardIds:string[]}) {
   const owner=players.find(p=>p.id===meld.ownerId);
