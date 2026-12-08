@@ -27,25 +27,25 @@ function Status({player}:{player:Player}) {
  const s=player.status;
  return <div className="status-pills">{Object.entries(s).filter(([key,value])=>value&&STATUS_LABELS[key]).map(([key])=><span key={key} className={`status-pill status-${key} ${key.endsWith("Warning")?"warning":""}`}>{STATUS_LABELS[key]}</span>)}</div>;
 }
-function MeldView({meld,players,selected,onSelect}:{meld:Meld;players:Player[];selected:boolean;onSelect:()=>void}) {
+function MeldView({meld,players,selected,onSelect,simulatedCardIds}:{meld:Meld;players:Player[];selected:boolean;onSelect:()=>void;simulatedCardIds:string[]}) {
   const owner=players.find(p=>p.id===meld.ownerId);
   return <div role="button" tabIndex={0} className={`meld-group ${selected?"target-selected":""}`} style={{"--owner-color":colorFor(players,meld.ownerId)} as CSSProperties} onClick={onSelect} onKeyDown={e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();onSelect();}}} aria-label={`Select ${owner?.name} meld as a lay-off target`}>
     <span className="meld-meta"><strong>{owner?.name} · {meld.kind}</strong><span>{meld.cards.length} cards</span></span>
     <span className="meld-cards">{meld.cards.map(card=>{
       const contributor=meld.laidOffBy[card.id];
-      return <span className="meld-card" key={card.id} style={contributor?{"--contributor-color":colorFor(players,contributor)} as CSSProperties:undefined}>
+      return <span className={`meld-card ${simulatedCardIds.includes(card.id)?"dark-simulated-card":""}`} key={card.id} style={contributor?{"--contributor-color":colorFor(players,contributor)} as CSSProperties:undefined}>
         <CardView card={card} compact/>
         {contributor&&<span className="layoff-credit" title={`Laid off by ${players.find(p=>p.id===contributor)?.name??"another player"}`}>↗</span>}
       </span>;
     })}</span>
   </div>;
 }
-function PlayerField({player,players,game,selectedMeld,onSelectMeld,animation}:{player:Player;players:Player[];game:GameState;selectedMeld:string|null;onSelectMeld:(id:string)=>void;animation:string|null}) {
+function PlayerField({player,players,game,selectedMeld,onSelectMeld,animation,simulatedCardIds}:{player:Player;players:Player[];game:GameState;selectedMeld:string|null;onSelectMeld:(id:string)=>void;animation:string|null;simulatedCardIds:string[]}) {
   const melds=game.melds.filter(m=>m.ownerId===player.id);
   const color=colorFor(players,player.id);
   return <section className="player-field" style={{"--player-color":color} as CSSProperties}>{animation&&<div key={animation} className={`bonus-animation ${animation}`}><span>{STATUS_LABELS[animation]??animation}</span></div>}
     <div className="meld-player-name"><span className="player-color-dot"/><strong>{player.name}</strong><span className="field-hand-count">{player.handCount ?? player.hand.length} cards</span><Status player={player}/></div>
-    <div className="player-melds">{melds.map(m=><MeldView key={m.id} meld={m} players={players} selected={selectedMeld===m.id} onSelect={()=>onSelectMeld(m.id)}/>)}{melds.length===0&&<span className="no-melds">No melds yet</span>}</div>
+    <div className="player-melds">{melds.map(m=><MeldView key={m.id} meld={m} players={players} selected={selectedMeld===m.id} onSelect={()=>onSelectMeld(m.id)} simulatedCardIds={simulatedCardIds}/>)}{melds.length===0&&<span className="no-melds">No melds yet</span>}</div>
   </section>;
 }
 export default function App(){
@@ -345,7 +345,7 @@ export default function App(){
  <section className="page-heading game-title-row"><div><p className="eyebrow">THE PRIVATE TABLE</p><h1>Dummy.</h1><p className="subtitle">{game.status==="finished"?(game.endReason==="knock"?"A player knocked.":"The draw deck ran out."):`${current?.name}'s turn · ${game.phase==="phase1"?"Phase 1 · Draw":"Phase 2 · Play"}`}</p></div><div className="round-chip"><span className="round-dot"/>{game.players.length} PLAYERS <b>{game.deck.length} IN DECK</b></div></section>
  <section className="dummy-layout"><div className="table-column">
  <div className="table-stage">
- {game.players.map((p,i)=><div key={p.id} className={`stage-field ${playerPositions[i]}`}><PlayerField player={p} players={game.players} game={game} selectedMeld={selectedMeld} onSelectMeld={chooseMeld} animation={bonusAnimation?.playerId===p.id?bonusAnimation.key:null}/></div>)}
+ {game.players.map((p,i)=><div key={p.id} className={`stage-field ${playerPositions[i]}`}><PlayerField player={p} players={game.players} game={game} selectedMeld={selectedMeld} onSelectMeld={chooseMeld} animation={bonusAnimation?.playerId===p.id?bonusAnimation.key:null} simulatedCardIds={darkActions.flatMap(action=>action.cardIds)}/></div>)}
  <div className="felt-table dummy-felt"><div className="table-grain"/>
  <div className="table-center dummy-piles"><div className="pile-group"><span className="pile-label">DRAW DECK</span><button className="deck-button" disabled={!isMyTurn||game.phase!=="phase1"||game.status!=="playing"||game.deck.length===0} onClick={()=>act(()=>drawFromDeck(game),{type:"draw"})}><CardBack/><span className="deck-count">{game.deck.length}</span></button></div><div className="table-divider"><span className={crownInRow?"crown-marker":"empty-crown-marker"}>{crownInRow?"♛":"✦"}</span></div><div className="pile-group discard-pile-group"><span className="pile-label">DISCARD ROW · LEFT → RIGHT</span><div className="discard-row">{game.discardRow.map(card=><div className="discard-card-wrap" key={card.id}><CardView card={card} compact selected={rowSel.includes(card.id)} onClick={()=>isMyTurn&&game.phase==="phase1"&&toggle(rowSel,setRowSel,card.id)}/></div>)}{game.discardRow.length===0&&<span className="empty-row">The discard row is empty.</span>}</div></div></div>
  <div className="table-caption">{crownInRow?"♛ THE CROWN IS STILL IN THE DISCARD ROW":"✦ THE CROWN HAS BEEN CLAIMED"}</div></div>
