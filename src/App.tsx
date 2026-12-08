@@ -88,7 +88,9 @@ export default function App(){
      }
    }
    setGame(snapshot);
+   if(darkBaseGame.current){darkBaseGame.current=null;setDarkActions([]);}
  },[mode,online.game,online.identity?.playerId]);
+ useEffect(()=>{if(mode==="online"&&online.error&&darkBaseGame.current){setGame(structuredClone(darkBaseGame.current));darkBaseGame.current=null;setDarkActions([]);setDarkMode(false);}},[mode,online.error]);
  useEffect(()=>{
    if(!game)return;
    for(const p of game.players){
