@@ -22,7 +22,7 @@ export function startGame(names:string[],random:()=>number=Math.random):GameStat
  const players:Player[]=names.map((name,i)=>({id:`player-${i+1}`,name:name.trim()||`Player ${i+1}`,hand:[],status:emptyStatus()}));
  for(let r=0;r<size;r++)for(const p of players)p.hand.push(deck.pop()!);
  const crown=deck.pop()!,turnIndex=Math.floor(random()*players.length);
- return {players,deck,discardRow:[crown],crownCardId:crown.id,melds:[],turnIndex,phase:"phase1",status:"playing",message:`${players[turnIndex].name} goes first.`,assistDiscards:[],assistUsedThisTurn:false};
+ return {players,deck,discardRow:[crown],crownCardId:crown.id,melds:[],turnIndex,phase:"phase1",status:"playing",message:`${players[turnIndex].name} goes first.`,assistDiscards:[],assistUsedThisTurn:false,currentTurnMeldIds:[]};
 }
 function current(s:GameState):Player{return s.players[s.turnIndex];}
 function requirePhase(s:GameState,p:GameState["phase"]):void{if(s.status!=="playing")throw new Error("The game has already ended.");if(s.phase!==p)throw new Error(`This action is only available during ${p}.`);}
@@ -37,10 +37,10 @@ export function pickUpDiscardMeld(s:GameState,handIds:string[],discardIds:string
  const n=structuredClone(s),np=current(n),left=Math.min(...discard.map(c=>n.discardRow.findIndex(x=>x.id===c.id))),collected=n.discardRow.slice(left),meldIds=new Set(meldCards.map(c=>c.id)),used=collected.filter(c=>meldIds.has(c.id)),extras=collected.filter(c=>!meldIds.has(c.id));
  if(np.hand.length-hand.length+extras.length<1)throw new Error("You must keep at least one card in your hand after picking up.");
  np.hand=remove(np.hand,handIds);np.hand.push(...extras);n.discardRow=n.discardRow.slice(0,left);
- n.melds.push({id:`meld-${n.melds.length+1}`,ownerId:np.id,cards:sortCards([...hand,...used]),laidOffBy:{},kind:meldCards.every(c=>c.rank===meldCards[0].rank)?"set":"run"});
+ n.melds.push({id:`meld-${n.melds.length+1}`,ownerId:np.id,cards:sortCards([...hand,...used]),laidOffBy:{},kind:meldCards.every(c=>c.rank===meldCards[0].rank)?"set":"run"});n.currentTurnMeldIds=[...(n.currentTurnMeldIds??[]),n.melds[n.melds.length-1].id];
  if(collected.some(c=>c.id===n.crownCardId)){np.status.crowned=true;n.crownCardId=undefined;}
  for(const marker of n.assistDiscards??[])if(collected.some(c=>c.id===marker.cardId)&&used.some(c=>c.id===marker.cardId)){
-   if(marker.kind==="crown"&&collected.some(c=>c.id===s.crownCardId))n.players.find(x=>x.id===marker.playerId)!.status.crownAssist=true;
+   if(marker.kind==="crown"&&used.some(c=>c.id===s.crownCardId))n.players.find(x=>x.id===marker.playerId)!.status.crownAssist=true;
    if(marker.kind==="greedy"&&used.some(isGreedyCard))n.players.find(x=>x.id===marker.playerId)!.status.greedyAssist=true;
  }
  if(n.previousTurnAssist?.nextPlayerId===np.id&&(n.previousTurnAssist.discardCardId&&collected.some(c=>c.id===n.previousTurnAssist!.discardCardId)))n.assistUsedThisTurn=true;
@@ -49,7 +49,7 @@ export function pickUpDiscardMeld(s:GameState,handIds:string[],discardIds:string
 export function meldFromHand(s:GameState,ids:string[],allowDarkness=false):GameState {
  requirePhase(s,"phase2");const p=current(s);if(p.status.darkness&&!allowDarkness)throw new Error("Darkness prevents melding.");
  const cards=getCards(p.hand,ids);if(!isValidMeld(cards))throw new Error("A meld must be a valid set or run of at least three cards.");if(p.hand.length-cards.length<1)throw new Error("You cannot meld your entire hand. Keep at least one card.");
- const n=structuredClone(s),np=current(n);np.hand=remove(np.hand,ids);n.melds.push({id:`meld-${n.melds.length+1}`,ownerId:np.id,cards:sortCards(cards),laidOffBy:{},kind:cards.every(c=>c.rank===cards[0].rank)?"set":"run"});n.message=`${np.name} melded a ${n.melds[n.melds.length-1].kind}.`;return n;
+ const n=structuredClone(s),np=current(n);np.hand=remove(np.hand,ids);n.melds.push({id:`meld-${n.melds.length+1}`,ownerId:np.id,cards:sortCards(cards),laidOffBy:{},kind:cards.every(c=>c.rank===cards[0].rank)?"set":"run"});n.currentTurnMeldIds=[...(n.currentTurnMeldIds??[]),n.melds[n.melds.length-1].id];n.message=`${np.name} melded a ${n.melds[n.melds.length-1].kind}.`;return n;
 }
 export function layOff(s:GameState,meldId:string,ids:string[],allowDarkness=false):GameState {
  requirePhase(s,"phase2");const p=current(s);if(p.status.darkness&&!allowDarkness)throw new Error("Darkness prevents laying off.");
@@ -111,7 +111,7 @@ export function calculateScores(s:GameState):Record<string,number>{
   for(const m of s.melds)for(const c of m.cards){const contributor=m.laidOffBy[c.id];if(contributor===p.id)score+=cardScore(c);else if(!contributor&&m.ownerId===p.id)score+=cardScore(c);}
   const st=p.status;
   score+=(st.crowned?50:0)+(st.layOffEnd?50:0)+(st.greedyEnd?50:0)+(st.knock?50:0);
-  score-=(st.greedyLayOffAssist?50:0)+(st.layOffDiscard?-50:0)+(st.fullDiscard?-50:0)+(st.stupid?-50:0)+(st.crownAssist?-50:0)+(st.greedyAssist?-50:0);
+  score-=((st.greedyLayOffAssist?50:0)+(st.layOffDiscard?50:0)+(st.fullDiscard?50:0)+(st.stupid?50:0)+(st.crownAssist?50:0)+(st.greedyAssist?50:0));
   if(st.darkFlushKnock)score*=4;else{if(st.darkKnock)score*=2;if(st.flushKnock)score*=2;}
   result[p.id]=score*(st.darkness?2:1);
  }
