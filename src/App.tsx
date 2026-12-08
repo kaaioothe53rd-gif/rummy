@@ -16,9 +16,16 @@ function CardView({ card, selected=false, onClick, compact=false }: {
   </button>;
 }
 function CardBack(){return <div className="card-back"><div className="card-back-inner"><span className="back-mark">D</span></div></div>;}
+const STATUS_LABELS:Record<string,string> = {
+ darkness:"☾ Darkness",crowned:"♛ Crowned",layOffEnd:"↗ Lay-Off End",greedyEnd:"✦ Greedy End",knock:"♜ Knock",
+ darkKnock:"🌑 Dark Knock",flushKnock:"🌈 Flush Knock",darkFlushKnock:"✧ Dark Flush Knock",
+ greedyLayOffAssist:"Greedy Lay-Off Assist",layOffDiscard:"Lay-Off Discard",fullDiscard:"Full Discard",stupid:"Stupid",
+ crownAssist:"Crown Assist",greedyAssist:"Greedy Assist",crownAssistWarning:"⚠ WARNING · Crown Assist",greedyAssistWarning:"⚠ WARNING · Greedy Assist"
+};
+const STATUS_ANIMATIONS = ["knock","darkKnock","flushKnock","darkFlushKnock","crownAssist","greedyAssist","greedyLayOffAssist","layOffDiscard","fullDiscard","stupid"] as const;
 function Status({player}:{player:Player}) {
-  const s=player.status;
-  return <div className="status-pills">{s.darkness&&<span className="status-pill darkness">☾ Darkness</span>}{s.crowned&&<span className="status-pill crowned">♛ Crowned</span>}{s.layOffEnd&&<span className="status-pill buff">↗ Lay-Off End</span>}{s.greedyEnd&&<span className="status-pill buff">✦ Greedy End</span>}{s.knock&&<span className="status-pill buff">♜ Knock</span>}</div>;
+ const s=player.status;
+ return <div className="status-pills">{Object.entries(s).filter(([key,value])=>value&&STATUS_LABELS[key]).map(([key])=><span key={key} className={`status-pill status-${key} ${key.endsWith("Warning")?"warning":""}`}>{STATUS_LABELS[key]}</span>)}</div>;
 }
 function MeldView({meld,players,selected,onSelect}:{meld:Meld;players:Player[];selected:boolean;onSelect:()=>void}) {
   const owner=players.find(p=>p.id===meld.ownerId);
