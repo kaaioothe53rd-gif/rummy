@@ -576,3 +576,40 @@ h1 { margin-bottom: 8px; font-size: clamp(32px, 4vw, 46px); letter-spacing: -1.3
 .bonus-animation.greedyAssist span,.bonus-animation.greedyLayOffAssist span { background:#60421d; border-color:#e5a83e; }
 
 html:has(.dark-mode-active),body:has(.dark-mode-active) { background:#07151d; transition:background-color .55s ease; }
+
+
+/* Numeric consequence sits directly beneath the status animation. */
+.bonus-animation .bonus-amount {
+  position: absolute;
+  top: calc(50% + 31px);
+  z-index: 3;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: #fff;
+  font: 800 18px/1 system-ui, sans-serif;
+  letter-spacing: .04em;
+  text-transform: none;
+  text-shadow: 0 2px 8px #0009;
+  box-shadow: none;
+  animation: bonus-value-pop 1.9s cubic-bezier(.16,.8,.22,1) both;
+}
+.bonus-animation.darkKnock .bonus-amount,
+.bonus-animation.darkFlushKnock .bonus-amount {
+  color: #8cf2ff;
+  text-shadow: 0 0 12px #00d9ff;
+}
+.bonus-animation.flushKnock .bonus-amount {
+  color: #fff;
+  text-shadow: 0 1px 5px #0008;
+}
+@keyframes bonus-value-pop {
+  0% { opacity: 0; transform: translateY(12px) scale(.7); }
+  20% { opacity: 1; transform: translateY(0) scale(1.12); }
+  38%,80% { opacity: 1; transform: scale(1); }
+  100% { opacity: 0; transform: translateY(-5px) scale(.96); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .bonus-animation .bonus-amount { animation: none; }
+}
