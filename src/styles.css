@@ -497,3 +497,60 @@ h1 { margin-bottom: 8px; font-size: clamp(32px, 4vw, 46px); letter-spacing: -1.3
 .room-join { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:end; gap:9px; margin-top:16px; }
 .room-join .setup-label { margin:0; }
 .room-join .secondary-action { min-height:36px; }
+
+
+/* Darkness, bonus statuses, and the tiny theatre of consequences. */
+.app-shell { transition: background-color .55s ease, color .55s ease, border-color .55s ease; }
+.dark-mode-active { background:#07151d !important; color:#d9f5fb; }
+.dark-mode-active .topbar,
+.dark-mode-active .player-field,
+.dark-mode-active .hand-panel,
+.dark-mode-active .action-bar,
+.dark-mode-active .score-panel,
+.dark-mode-active .page-heading { background-color:#10232d !important; color:#d9f5fb; border-color:#28505e !important; }
+.dark-mode-active .player-field { box-shadow:inset 0 0 28px #00d9ff0a; }
+.dark-mode-active .meld-group { background:#102b37; border-color:#00d9ff88; box-shadow:0 0 12px #00d9ff20; opacity:.86; }
+.dark-mode-active .meld-card .playing-card { opacity:.58; border:2px solid #39eaff !important; box-shadow:0 0 7px #00d9ffbb, inset 0 0 9px #00d9ff22; }
+.dark-mode-active .action-instructions strong,
+.dark-mode-active h1,.dark-mode-active h2,.dark-mode-active .meld-player-name>strong { color:#b9f5ff; }
+.dark-mode-active .action-instructions span,
+.dark-mode-active .subtitle,.dark-mode-active .hand-footer,
+.dark-mode-active .pile-label,.dark-mode-active .meld-meta { color:#8cbac5; }
+.dark-mode-active .playing-card { background:#f4fbfc; }
+.dark-mode-active .dark-mode-button { border-color:#42eaff; background:#073f50; box-shadow:0 0 16px #00d9ff33; }
+.status-pill.warning { background:#fff0b5; color:#805800; border:1px solid #e8c85c; }
+.status-pill.status-flushKnock { color:#fff; background:linear-gradient(110deg,#f04454,#f3a43b,#d8d63b,#40b96a,#36a9e6,#8d62d8,#e65ca9); background-size:220% 100%; animation:rainbow-drift 3.2s linear infinite; text-shadow:0 1px 2px #0005; }
+.status-pill.status-darkFlushKnock { color:#e9fcff; background:linear-gradient(110deg,#10283d,#087e9a,#7b54bd,#13263f); border:1px solid #66eaff; box-shadow:0 0 9px #36dfff66; }
+.status-pill.status-darkKnock { background:#123b50; color:#8ceeff; border:1px solid #30c9ed; }
+.status-pill.status-crownAssist,.status-pill.status-greedyAssist,.status-pill.status-greedyLayOffAssist,.status-pill.status-layOffDiscard,.status-pill.status-fullDiscard,.status-pill.status-stupid { background:#f2e2df; color:#984b43; border:1px solid #e6c2bc; }
+@keyframes rainbow-drift { to { background-position:220% 0; } }
+.bonus-animation { position:absolute; inset:0; z-index:20; display:grid; place-items:center; overflow:hidden; pointer-events:none; border-radius:5px; }
+.player-field { position:relative; overflow:hidden; }
+.bonus-animation span { position:relative; z-index:2; padding:9px 14px; border:1px solid #ffffffa8; border-radius:999px; background:#182d29eF; color:#fff; font:600 12px/1.2 system-ui,sans-serif; letter-spacing:.08em; text-transform:uppercase; box-shadow:0 5px 22px #0004; animation:bonus-pop 1.9s cubic-bezier(.16,.8,.22,1) both; }
+.bonus-animation:before,.bonus-animation:after { content:""; position:absolute; width:20px; height:20px; border:2px solid #e8d18a; border-radius:50%; animation:bonus-ring 1.7s ease-out both; }
+.bonus-animation:after { animation-delay:.12s; }
+.bonus-animation.darkKnock span,.bonus-animation.darkFlushKnock span { background:#062d3c; border-color:#53eaff; color:#b8f8ff; box-shadow:0 0 22px #00d9ff88; }
+.bonus-animation.darkKnock:before,.bonus-animation.darkKnock:after,.bonus-animation.darkFlushKnock:before,.bonus-animation.darkFlushKnock:after { border-color:#38eaff; box-shadow:0 0 15px #00d9ff; }
+.bonus-animation.flushKnock span { background:linear-gradient(100deg,#f04454,#f3a43b,#d8d63b,#40b96a,#36a9e6,#8d62d8,#e65ca9); }
+.bonus-animation.darkFlushKnock span { background:linear-gradient(100deg,#072d3c,#087e9a,#7250ad,#142b4a); }
+.bonus-animation.stupid span { animation:stupid-wobble .75s ease-in-out 2; background:#593d39; }
+@keyframes bonus-pop { 0%{opacity:0;transform:translateY(18px) scale(.65)} 18%{opacity:1;transform:translateY(0) scale(1.08)} 35%{transform:scale(1)} 80%{opacity:1} 100%{opacity:0;transform:translateY(-9px) scale(.96)} }
+@keyframes bonus-ring { 0%{opacity:.9;transform:scale(.4)} 100%{opacity:0;transform:scale(9)} }
+@keyframes stupid-wobble { 0%,100%{transform:rotate(0)} 25%{transform:rotate(-7deg)} 75%{transform:rotate(7deg)} }
+.score-hand-cards { display:flex; flex-direction:column; gap:5px; margin-top:4px; }
+.score-hand-cards strong { color:#77786e; font-size:9px; }
+.score-hand-cards>div { display:flex; flex-wrap:wrap; gap:3px; }
+.score-hand-cards .playing-card { pointer-events:none; }
+.animation-gallery-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:14px; margin:24px 0 50px; }
+.animation-demo { position:relative; min-height:145px; display:flex; flex-direction:column; justify-content:flex-end; gap:8px; padding:16px; overflow:hidden; border:1px solid #e2ded3; border-radius:7px; background:#faf8f2; }
+.animation-demo .bonus-animation { position:absolute; inset:0 0 38px; }
+.animation-demo>strong { font-size:12px; color:#39483d; }
+.animation-demo>small { color:#88877c; font-size:10px; line-height:1.5; }
+.animation-demo .bonus-animation span { animation:gallery-loop 2.6s ease-in-out infinite; }
+.animation-demo .bonus-animation:before,.animation-demo .bonus-animation:after { animation:gallery-ring 2.6s ease-out infinite; }
+@keyframes gallery-loop { 0%,100%{opacity:.75;transform:scale(.96)} 50%{opacity:1;transform:scale(1.05)} }
+@keyframes gallery-ring { 0%{opacity:.5;transform:scale(.5)} 100%{opacity:0;transform:scale(6)} }
+@media (prefers-reduced-motion:reduce) {
+ .app-shell,.dark-mode-active { transition:none; }
+ .status-pill.status-flushKnock,.bonus-animation span,.bonus-animation:before,.bonus-animation:after { animation:none; }
+}
