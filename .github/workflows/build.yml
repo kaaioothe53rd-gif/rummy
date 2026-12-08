@@ -1,7 +1,7 @@
 name: Build
 on:
   push:
-    branches: [main, ui-redesign, online-multiplayer]
+    branches: [main, ui-redesign, online-multiplayer, darkness-and-bonuses]
   pull_request:
     branches: [main]
 jobs:
