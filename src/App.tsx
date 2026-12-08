@@ -48,7 +48,13 @@ export default function App(){
  const online=useOnlineRoom(mode==="online");
  const [count,setCount]=useState(2);
  const [names,setNames]=useState(["Player 1","Player 2","Player 3","Player 4"]);
- const [game,setGame]=useState<GameState|null>(null);\n const [darkMode,setDarkMode]=useState(false);\n const [darkActions,setDarkActions]=useState<({type:"meld";cardIds:string[]}|{type:"layoff";meldId:string;cardIds:string[]})[]>([]);\n const darkBaseGame=useRef<GameState|null>(null);\n const previousStatuses=useRef<Record<string,Record<string,boolean>>>({});\n const [bonusAnimation,setBonusAnimation]=useState<{playerId:string;key:string;nonce:number}|null>(null);\n const [animationPage,setAnimationPage]=useState(window.location.pathname==="/animations");
+ const [game,setGame]=useState<GameState|null>(null);
+ const [darkMode,setDarkMode]=useState(false);
+ const [darkActions,setDarkActions]=useState<({type:"meld";cardIds:string[]}|{type:"layoff";meldId:string;cardIds:string[]})[]>([]);
+ const darkBaseGame=useRef<GameState|null>(null);
+ const previousStatuses=useRef<Record<string,Record<string,boolean>>>({});
+ const [bonusAnimation,setBonusAnimation]=useState<{playerId:string;key:string;nonce:number}|null>(null);
+ const [animationPage,setAnimationPage]=useState(window.location.pathname==="/animations");
  const [handSel,setHandSel]=useState<string[]>([]);
  const [rowSel,setRowSel]=useState<string[]>([]);
  const [selectedMeld,setSelectedMeld]=useState<string|null>(null);
@@ -91,7 +97,9 @@ export default function App(){
      }
      previousStatuses.current[p.id]={...p.status};
    }
- },[game]);\n useEffect(()=>{if(!bonusAnimation)return;const timer=window.setTimeout(()=>setBonusAnimation(null),2200);return()=>window.clearTimeout(timer);},[bonusAnimation]);\n const current=game?.players[game.turnIndex];
+ },[game]);
+ useEffect(()=>{if(!bonusAnimation)return;const timer=window.setTimeout(()=>setBonusAnimation(null),2200);return()=>window.clearTimeout(timer);},[bonusAnimation]);
+ const current=game?.players[game.turnIndex];
  const localPlayer=mode==="online"&&online.identity?game?.players.find(player=>player.id===online.identity?.playerId):current;
  const isMyTurn=mode!=="online"||current?.id===online.identity?.playerId;
  const hand=localPlayer?.hand??[];
@@ -276,7 +284,8 @@ export default function App(){
    flipPositions.current=null;
  },[dragPreview?.index,dragPreview?.cardId]);
 
- if(animationPage)return <main className="app-shell dummy-shell animation-gallery"><header className="topbar"><a className="brand" href="/" onClick={e=>{e.preventDefault();history.pushState({},"","/");setAnimationPage(false);}}><span className="brand-mark">D</span><span>dummy<span className="brand-light">club</span></span></a><span className="table-status">ANIMATION GALLERY</span></header><section className="page-heading"><p className="eyebrow">THE LITTLE THEATRE OF MISFORTUNE</p><h1>Bonus animations.</h1><p className="subtitle">A preview of every status celebration and penalty.</p></section><div className="animation-gallery-grid">{STATUS_ANIMATIONS.map(key=><div className="animation-demo" key={key}><div className={`bonus-animation ${key}`}><span>{STATUS_LABELS[key]}</span></div><strong>{STATUS_LABELS[key]}</strong><small>{key==="darkFlushKnock"?"A prismatic eclipse.":key==="flushKnock"?"A saturated rainbow sweep.":key==="stupid"?"A brief, tragic wobble.":"A crisp burst of light and card-like motion."}</small></div>)}</div><footer className="footer"><a href="/" onClick={e=>{e.preventDefault();history.pushState({},"","/");setAnimationPage(false);}}>← Back to the table</a></footer></main>;\n if(!game)return <main className="app-shell dummy-shell">
+ if(animationPage)return <main className="app-shell dummy-shell animation-gallery"><header className="topbar"><a className="brand" href="/" onClick={e=>{e.preventDefault();history.pushState({},"","/");setAnimationPage(false);}}><span className="brand-mark">D</span><span>dummy<span className="brand-light">club</span></span></a><span className="table-status">ANIMATION GALLERY</span></header><section className="page-heading"><p className="eyebrow">THE LITTLE THEATRE OF MISFORTUNE</p><h1>Bonus animations.</h1><p className="subtitle">A preview of every status celebration and penalty.</p></section><div className="animation-gallery-grid">{STATUS_ANIMATIONS.map(key=><div className="animation-demo" key={key}><div className={`bonus-animation ${key}`}><span>{STATUS_LABELS[key]}</span></div><strong>{STATUS_LABELS[key]}</strong><small>{key==="darkFlushKnock"?"A prismatic eclipse.":key==="flushKnock"?"A saturated rainbow sweep.":key==="stupid"?"A brief, tragic wobble.":"A crisp burst of light and card-like motion."}</small></div>)}</div><footer className="footer"><a href="/" onClick={e=>{e.preventDefault();history.pushState({},"","/");setAnimationPage(false);}}>← Back to the table</a></footer></main>;
+ if(!game)return <main className="app-shell dummy-shell">
  <header className="topbar"><a className="brand" href="/"><span className="brand-mark">D</span><span>dummy<span className="brand-light">club</span></span></a><span className="table-status"><i/> {mode==="online"?"ONLINE TABLE":"RULES PROTOTYPE"}</span></header>
  <section className="setup-screen">
   <div className="setup-copy"><p className="eyebrow">A RUMMY VARIANT</p><h1>Gather round.<br/>Let's play Dummy.</h1><p className="subtitle">A little strategy, a little greed, and the occasional unfortunate card.</p></div>
