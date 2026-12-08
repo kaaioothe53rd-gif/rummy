@@ -103,7 +103,7 @@ export default function App(){
    for(const p of game.players){
      const before=previousStatuses.current[p.id]??{};
      for(const key of STATUS_ANIMATIONS){
-       if(p.status[key]&&!before[key])setBonusAnimation({playerId:p.id,key,nonce:Date.now()});
+       if(p.status[key]&&!before[key])setBonusQueue(queue=>[...queue,{playerId:p.id,key,nonce:Date.now()+queue.length}]);
      }
      previousStatuses.current[p.id]={...p.status};
    }
@@ -117,7 +117,7 @@ export default function App(){
  const selected=hand.filter(c=>handSel.includes(c.id));
  const scores=useMemo(()=>game?.status==="finished"&&game?calculateScores(game):null,[game]);
  const locked=!!localPlayer?.status.darkness;
- const canMeld=!!game&&isMyTurn&&game.phase==="phase2"&&!locked&&isValidMeld(selected)&&hand.length>selected.length;
+ const canMeld=!!game&&isMyTurn&&game.phase==="phase2"&&(!locked||darkMode)&&isValidMeld(selected)&&hand.length>selected.length;
  const canDiscard=game?.phase==="phase2"&&isMyTurn&&handSel.length===1;
  function playDealAnimation(ids:string[]){
    if(dealAnimationTimer.current!==null)window.clearTimeout(dealAnimationTimer.current);
