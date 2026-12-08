@@ -66,14 +66,14 @@ function canFormWithPair(card:Card,other:Card):boolean {
  return Math.abs(rankValue[card.rank]-rankValue[other.rank])<=2;
 }
 function canFormWithMissingGreedyPair(card:Card,row:Card[]):boolean {
- const available=[card,...row],deck=createDeck();
- return available.some((a,i)=>available.slice(i+1).some(b=>
+ const deck=createDeck();
+ return row.some(other=>
   deck.some(third=>
-   third.id!==a.id&&third.id!==b.id&&
-   (isGreedyCard(a)||isGreedyCard(b)||isGreedyCard(third))&&
-   isValidMeld([a,b,third])
+   third.id!==card.id&&third.id!==other.id&&
+   (isGreedyCard(card)||isGreedyCard(other)||isGreedyCard(third))&&
+   isValidMeld([card,other,third])
   )
- ));
+ );
 }
 function isFullDiscard(card:Card,row:Card[]):boolean{return row.some((a,i)=>row.slice(i+1).some(b=>isValidMeld([card,a,b])));}
 function isFlushKnock(s:GameState,playerId:string):boolean {
