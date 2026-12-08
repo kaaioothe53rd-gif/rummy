@@ -554,3 +554,23 @@ h1 { margin-bottom: 8px; font-size: clamp(32px, 4vw, 46px); letter-spacing: -1.3
  .app-shell,.dark-mode-active { transition:none; }
  .status-pill.status-flushKnock,.bonus-animation span,.bonus-animation:before,.bonus-animation:after { animation:none; }
 }
+
+.dark-mode-active .dummy-felt {
+ background:radial-gradient(ellipse at center,#164657 0%,#0b2935 60%,#071b25 100%) !important;
+ box-shadow:inset 0 0 55px #00d9ff20,0 12px 30px #00101855;
+ border-color:#236174;
+}
+.dark-mode-active .discard-row { background:#092631; border-color:#1b6577; }
+.dark-mode-active .hand-panel,.dark-mode-active .score-panel,.dark-mode-active .action-bar,
+.dark-mode-active .player-field,.dark-mode-active .meld-group,.dark-mode-active .room-code-card {
+ transition:background-color .55s ease,color .55s ease,border-color .55s ease,box-shadow .55s ease;
+}
+.dark-mode-active .hand-count,.dark-mode-active .field-hand-count { background:#174454; color:#b7eaf2; }
+.dark-mode-active .hand-drop-slot { background:#173b49; border-color:#49e8ff; box-shadow:inset 0 0 12px #00d9ff22; }
+.dark-mode-active .text-button { color:#8defff; }
+.bonus-animation.crownAssist:before,.bonus-animation.crownAssist:after { border-radius:25%; border-color:#e8c45e; box-shadow:0 0 18px #e8c45e; }
+.bonus-animation.greedyAssist:before,.bonus-animation.greedyAssist:after,.bonus-animation.greedyLayOffAssist:before,.bonus-animation.greedyLayOffAssist:after { border-color:#e5a83e; box-shadow:0 0 17px #e5a83e; }
+.bonus-animation.layOffDiscard span,.bonus-animation.fullDiscard span { background:#6b302b; border-color:#f08c79; }
+.bonus-animation.layOffDiscard:before,.bonus-animation.fullDiscard:before,.bonus-animation.layOffDiscard:after,.bonus-animation.fullDiscard:after { border-color:#ed806c; }
+.bonus-animation.crownAssist span { background:#5a4820; border-color:#f0d078; }
+.bonus-animation.greedyAssist span,.bonus-animation.greedyLayOffAssist span { background:#60421d; border-color:#e5a83e; }
