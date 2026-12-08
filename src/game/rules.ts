@@ -27,9 +27,10 @@ export function startGame(names:string[],random:()=>number=Math.random):GameStat
 function current(s:GameState):Player{return s.players[s.turnIndex];}
 type PenaltyKey = "greedyLayOffAssist"|"layOffDiscard"|"fullDiscard"|"stupid"|"crownAssist"|"greedyAssist";
 function addPenalty(player:Player,key:PenaltyKey):void {
+ const previous=player.penalties?.[key]??(player.status[key]?1:0);
  player.status[key]=true;
  player.penalties??={};
- player.penalties[key]=(player.penalties[key]??0)+1;
+ player.penalties[key]=previous+1;
 }
 function penaltyCount(player:Player,key:PenaltyKey):number {
  return player.penalties?.[key]??(player.status[key]?1:0);
